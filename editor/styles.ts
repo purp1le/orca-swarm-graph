@@ -114,11 +114,6 @@ button.kpi:hover span { color: var(--sg-fg); }
 .acc td.acc-nd { color: var(--sg-muted-fg); font-style: italic; vertical-align: middle; text-align: center; border-left: 1px dashed var(--sg-line); width: 44px; line-height: 1.3; }
 .acc-notes { margin: 6px 0; padding-left: 16px; font-size: 12px; color: var(--sg-muted-fg); }
 .acc-foot { font-size: 11px; }
-.acc-acts { margin: 10px 0 6px; }
-.sy-item label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.sy-item.off label { cursor: default; opacity: .7; }
-.sy-item .shellic { display: inline-flex; }
-.sy-off summary { cursor: pointer; color: var(--sg-muted-fg); font-size: 12px; margin: 8px 0; }
 .meter { height: 4px; border-radius: 4px; background: color-mix(in oklab, var(--sg-fg) 12%, var(--sg-bg)); margin-top: 8px; overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 4px; background: var(--sg-fg); opacity: .6; }
 .meter.bad i { background: var(--sg-bad); opacity: 1; }

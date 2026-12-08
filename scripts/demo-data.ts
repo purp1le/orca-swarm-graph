@@ -22,7 +22,7 @@ const HOUR = 60 * MIN
 const DAY = 24 * HOUR
 const root = join(import.meta.dir, '..')
 const now = Date.now()
-const snap: Snapshot = { ...demoSnapshot(now), options: { lang, accountSync: false, demo: false, summaryOn: true } as Snapshot['options'] }
+const snap: Snapshot = { ...demoSnapshot(now), options: { lang, demo: false, summaryOn: true } as Snapshot['options'] }
 const cards = demoCards(root)
 const images: Record<string, string> = {}
 for (const c of cards.cards) {

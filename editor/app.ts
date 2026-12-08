@@ -6,7 +6,6 @@ import { shellIcon } from './icons'
 import { bestLayout, type Layout } from './layout'
 import { createReader } from './reader'
 import { createSwitch } from './switch'
-import { createSync } from './accsync'
 import { createShows, type ShowsView } from './shows'
 import { wireDigestCanvas } from './digest'
 import { installLimitCost } from './limitcost'
@@ -184,7 +183,6 @@ export function startApp(): void {
     hidePop(true)
     reader.open(id)
   }
-  const sy = createSync({ modalRoot: $('modal'), toast: (t, bad) => toast(t, bad), reload: () => void load(true) })
   const sw = createSwitch({ pane: $('switchPane'), modalRoot: $('modal'), toast: (t, bad, ms) => toast(t, bad, ms), reload: () => void load(true) })
   // Панель «Кто над чем» просит показать переписку: открытый холст слушает, только что открытый — забирает.
   orca.plugin.on('swarm.read', ({ nodeId }) => openReader(nodeId))
@@ -402,7 +400,7 @@ export function startApp(): void {
       .filter((h) => h.note)
       .map((h) => `<li><b>${esc(h.label)}</b>: ${esc(h.note ?? '')}</li>`)
       .join('')
-    return `<div class="acc-wrap"><table class="acc">${head}${body.join('')}</table></div>${notes ? `<ul class="acc-notes">${notes}</ul>` : ''}${s.options?.accountSync ? `<div class="acc-acts"><button class="btn" data-sync-open="1" title="${esc(t('ui.acc.syncTip'))}">${esc(t('ui.acc.sync'))}</button></div>` : ''}<p class="none acc-foot">${esc(t('ui.acc.foot'))}</p>`
+    return `<div class="acc-wrap"><table class="acc">${head}${body.join('')}</table></div>${notes ? `<ul class="acc-notes">${notes}</ul>` : ''}<p class="none acc-foot">${esc(t('ui.acc.foot'))}</p>`
   }
 
   const KIND_LABEL = { workspace: t('ui.kind.workspace'), chat: t('ui.kind.chat'), terminal: t('ui.kind.terminal') } as const
@@ -1054,7 +1052,6 @@ export function startApp(): void {
   window.addEventListener('keydown', (e) => {
     if (shows.onKey(e)) return
     if (e.key === 'Escape') {
-      if (sy.isOpen()) return sy.close()
       if (sw.isModalOpen()) return sw.close()
       if (reader.isOpen()) return reader.close()
       if (linkFrom) endLinking()
@@ -1075,10 +1072,6 @@ export function startApp(): void {
   })
 
   // ---------- переименования ----------
-
-  $('usage').addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('[data-sync-open]')) sy.open()
-  })
 
   $('renames').addEventListener('click', async (e) => {
     const el = e.target as HTMLElement

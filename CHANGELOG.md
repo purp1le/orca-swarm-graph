@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.3 — 2026-12-08
+
+- Removed: copying sign-ins between computers (*Copy accounts…* in the Accounts panel, settings *Accounts: copy
+  sign-ins between computers* and *Accounts: SSH to computers*). A copied sign-in shared its refresh key with the
+  original, so one computer was signed out when the other refreshed it, and registering the copy needed undocumented
+  internal Orca methods loaded from the installed app. The subscription switch (`account select` after your
+  confirmation) and the account table stay. Values of the removed settings are ignored.
+- README: an *Uninstall* section — what stays after removing the plugin (card store, canvas, a collector set up with
+  `scripts/deploy.sh`) and how to remove it.
+
 ## 0.3.2 — 2026-12-08
 
 - Fix: the notification that says why the canvas could not be opened never showed in 0.3.1. The plugin did not ask for

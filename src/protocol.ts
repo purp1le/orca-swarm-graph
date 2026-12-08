@@ -204,8 +204,6 @@ export type Snapshot = {
 export type SnapshotOptions = {
   /** Interface language decided by the worker (setting `language`). */
   lang: 'en' | 'ru'
-  /** Copying sign-ins between computers is enabled (experimental, off by default). */
-  accountSync: boolean
   /** The snapshot is made-up demo data, not this computer's swarm. */
   demo: boolean
   /** Model summary of the direction is enabled. */
@@ -377,25 +375,6 @@ export type AccountHost = {
 }
 export type AccountsView = { hosts: AccountHost[]; rows: AccountRow[] }
 
-/** Синхронизация аккаунтов: что куда можно скопировать. */
-export type SyncItem = {
-  id: string
-  key: string
-  provider: ShellId
-  label: string
-  to: string
-  toLabel: string
-  /** Аккаунт выбран для новых запусков на этом компьютере. */
-  activeHere: boolean
-  warn: string | null
-  /** Почему нельзя; null — можно. */
-  blocked: string | null
-}
-export type SyncPlan = { items: SyncItem[]; at: number }
-export type SyncRow = { id: string; ok: boolean; message: string }
-export type SyncJournalView = { id: string; at: number; key: string; provider: ShellId; to: string; ok: boolean; message: string; undoneAt: number | null }
-
-
 // ---------- среда показов: карточки агентов ----------
 
 export type CardType = 'decision' | 'compare' | 'run' | 'step' | 'deferred' | 'digest'
@@ -494,12 +473,6 @@ declare module 'orca' {
     'swarm.switchRun': { input: { token: string; dryRun?: boolean }; output: SwitchResult }
     /** Проверка «продолжить с места» без смены аккаунта — только на своей тестовой вкладке «Проверка Swarm Graph…». */
     'swarm.resumeSelfTest': { input: { nodeId: string }; output: { ok: boolean; message: string; rows: SwitchRow[] } }
-    /** Синхронизация аккаунтов: что куда можно скопировать и журнал прошлых копирований. */
-    'swarm.syncPlan': { input: Record<string, never>; output: SyncPlan & { journal: SyncJournalView[] } }
-    /** Скопировать выбранные (по id из плана) после подтверждения в окне. */
-    'swarm.syncRun': { input: { ids: string[] }; output: { rows: SyncRow[] } }
-    /** Вернуть как было: убрать скопированный аккаунт с принимающего компьютера. */
-    'swarm.syncUndo': { input: { id: string }; output: { ok: boolean; message: string } }
     /** Сборщик: сессии, токены и аккаунты этого компьютера (без почт и секретов) для холста на другом компьютере. */
     'swarm.collect': { input: Record<string, never> | null; output: CollectReport }
     /** Interface language and switches (views ask once before drawing). */

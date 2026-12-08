@@ -52,7 +52,6 @@ const MODEL = E({
 const ACC = E({
   'acc.numbered': { en: 'Account {n}', ru: 'Аккаунт {n}' },
   'acc.system': { en: 'System sign-in', ru: 'Системный вход' },
-  'acc.systemLower': { en: 'system sign-in', ru: 'системный вход' },
   'acc.agy': { en: 'agy sign-in', ru: 'Вход agy' },
   'agy.unread': { en: 'conversation {file} not read: {message}', ru: 'беседа {file} не прочитана: {message}' },
   'img.missing': { en: 'no image: {path}', ru: 'картинки нет: {path}' },
@@ -61,29 +60,6 @@ const ACC = E({
   'img.badType': { en: 'not png, jpeg, webp or gif: {path}', ru: 'не png, jpeg, webp или gif: {path}' },
   'rename.waitWorking': { en: 'an agent is working in this workspace — will rename when it finishes', ru: 'агент в этом пространстве работает — переименую, когда закончит' },
   'session.tool': { en: 'tool', ru: 'инструмент' }
-})
-
-const SYNC = E({
-  'sync.agyEncrypted': { en: 'Antigravity keeps its sign-in encrypted per computer — it cannot be copied', ru: 'Antigravity хранит вход зашифрованным на каждом компьютере — копированием не переносится' },
-  'sync.brokenHere': { en: 'the sign-in does not work on this computer: {note}', ru: 'на этом компьютере вход не действует: {note}' },
-  'sync.noSsh': { en: 'no SSH access to this computer (setting “Accounts: SSH to computers”)', ru: 'нет SSH-доступа к этому компьютеру (настройка «Accounts: SSH to computers»)' },
-  'sync.noCollector': { en: 'no collector data — unknown whether the account is there', ru: 'нет данных сборщика — неизвестно, есть ли там аккаунт' },
-  'sync.activeWarn': { en: 'selected here for new launches (agents on this computer run under it); the copy shares its refresh key', ru: 'выбран здесь для новых запусков (под ним работают агенты этого компьютера); копия делит с ним ключ обновления' },
-  'sync.fromHost': { en: '{label} (from “{host}”)', ru: '{label} (с «{host}»)' },
-  'sync.brokenThere': { en: 'the sign-in does not work there: {note}', ru: 'там вход не действует: {note}' },
-  'sync.reverseTodo': { en: 'copying from another computer to this one is not done yet — copy from that computer', ru: 'копирование с другого компьютера на этот ещё не сделано — перенесите с того компьютера' },
-  'sync.helperSilent': { en: 'the helper did not answer ({code}): {out}', ru: 'помощник не ответил ({code}): {out}' },
-  'sync.helperError': { en: 'helper error', ru: 'ошибка помощника' },
-  'sync.unsupported': { en: 'not supported', ru: 'не поддерживается' },
-  'sync.noLoginFile': { en: 'no sign-in file on this computer', ru: 'на этом компьютере нет файла входа' },
-  'sync.noSignInDir': { en: 'Orca did not give a folder for the sign-in', ru: 'Orca не выдала папку для входа' },
-  'sync.putFailed': { en: 'files were not copied: {out}', ru: 'файлы не легли: {out}' },
-  'sync.addedId': { en: 'added to Orca on “{host}” (id …{id})', ru: 'добавлен в Orca на «{host}» (id …{id})' },
-  'sync.added': { en: 'added to Orca on “{host}”', ru: 'добавлен в Orca на «{host}»' },
-  'sync.noRemoteId': { en: 'no id of the added account', ru: 'нет id добавленного аккаунта' },
-  'sync.undone': { en: 'account removed, Orca deleted its sign-in files', ru: 'аккаунт убран, его файлы входа удалены Orca' },
-  'sync.undoFailed': { en: 'failed: {out}', ru: 'не вышло: {out}' },
-  'sync.off': { en: 'Copying accounts is off (setting “Accounts: copy sign-ins between computers (experimental)”)', ru: 'Перенос аккаунтов выключен (настройка «Accounts: copy sign-ins between computers (experimental)»)' }
 })
 
 const SWITCH = E({
@@ -257,9 +233,6 @@ const WORKER = E({
   'w.offline': { en: 'computer offline', ru: 'компьютер не на связи' },
   'w.notAsked': { en: 'no data — the collector has not been asked yet', ru: 'нет данных — сборщик ещё не опрошен' },
   'w.dataFrom': { en: 'data from {time}; {note}', ru: 'данные от {time}; {note}' },
-  'w.syncOnCollector': { en: 'copying does not run on a collector computer', ru: 'на компьютере-сборщике синхронизация не запускается' },
-  'w.notInPlan': { en: 'not in the current plan — refresh the window', ru: 'нет в текущем плане — обновите окно' },
-  'w.nothingToUndo': { en: 'nothing to undo', ru: 'нечего возвращать' },
   'w.renameFailed': { en: 'Not renamed: {message}', ru: 'Не переименовалось: {message}' },
   'w.noWorkspace': { en: 'workspace not found', ru: 'пространство не найдено' },
   'w.nothingToRename': { en: 'Nothing to rename found (main workspaces are not touched)', ru: 'Не нашёл, что переименовать (главные пространства не трогаются)' },
@@ -378,8 +351,6 @@ const UI_CANVAS = E({
   'ui.acc.present': { en: 'present', ru: 'есть' },
   'ui.acc.account': { en: 'Account', ru: 'Аккаунт' },
   'ui.acc.noneFound': { en: 'No accounts found.', ru: 'Аккаунтов не найдено.' },
-  'ui.acc.syncTip': { en: 'Copy the sign-ins of this computer’s accounts to computers that do not have them (experimental)', ru: 'Скопировать вход аккаунтов этого компьютера туда, где их нет (эксперимент)' },
-  'ui.acc.sync': { en: 'Copy accounts… (experimental)', ru: 'Синхронизировать аккаунты… (эксперимент)' },
   'ui.acc.foot': { en: '“Selected” is the account for new launches on that computer; the number is what is left in the tightest limit window. Rows are matched by an account fingerprint; addresses are never shown.', ru: '«Выбран» — аккаунт для новых запусков на этом компьютере; число — сколько осталось в самом тесном окне лимита. Строки сведены по отпечатку аккаунта, почты не показываются.' },
   'ui.kind.workspace': { en: 'workspace', ru: 'пространство' },
   'ui.kind.chat': { en: 'chat', ru: 'чат' },
@@ -535,24 +506,7 @@ const UI_PANES = E({
   'rd.searching': { en: 'searching the whole session…', ru: 'ищу во всей сессии…' },
   'rd.notLoaded': { en: 'not found in what is loaded', ru: 'не найдено в загруженном' },
   'rd.searchAll': { en: 'search the whole session', ru: 'искать во всей сессии' },
-  'rd.searchFailed': { en: 'Search did not answer: {message}', ru: 'Поиск не ответил: {message}' },
-  'sy.copyTo': { en: 'Copy {label} to {to}', ru: 'Скопировать {label} на {to}' },
-  'sy.allow': { en: 'allow copying', ru: 'разрешить копирование' },
-  'sy.reading': { en: 'Reading accounts on the computers…', ru: 'Читаю аккаунты на компьютерах…' },
-  'sy.copied': { en: 'copied', ru: 'скопирован' },
-  'sy.notCopied': { en: 'not copied', ru: 'не скопирован' },
-  'sy.lead': { en: 'Experimental. The account’s sign-in file is copied over SSH (encrypted) and registered in that computer’s Orca the way Orca does it. Older files there are kept with a time mark; an added account can be removed with “undo”.', ru: 'Эксперимент. Вход аккаунта копируется файлом по SSH (зашифровано) и регистрируется в Orca того компьютера её же способом. Прежние файлы там сохраняются рядом с пометкой времени; добавленный аккаунт можно убрать — «вернуть».' },
-  'sy.warn': { en: 'The copy shares the refresh key with the original: when the service rotates the key on refresh, one of the computers will ask you to sign in again (seen after about 5 hours).', ru: 'Копия делит с исходным аккаунтом ключ обновления: если сервис меняет его при каждом обновлении, один из компьютеров попросит войти заново (бывало через 5 часов).' },
-  'sy.nothing': { en: 'Nothing to copy: the computers with collector data already have all of this computer’s accounts.', ru: 'Копировать нечего: на компьютерах с данными сборщика все аккаунты этого компьютера уже есть.' },
-  'sy.nothingNow': { en: 'Nothing can be copied right now.', ru: 'Сейчас ничего скопировать нельзя.' },
-  'sy.blockedN': { en: 'Cannot be copied: {n}', ru: 'Нельзя скопировать: {n}' },
-  'sy.journal': { en: 'Log', ru: 'Журнал' },
-  'sy.undo': { en: 'undo', ru: 'вернуть как было' },
-  'sy.copying': { en: 'Copying…', ru: 'Копирую…' },
-  'sy.copyN': { en: 'Copy ({n})', ru: 'Скопировать ({n})' },
-  'sy.resultTitle': { en: 'Copy result', ru: 'Итог синхронизации' },
-  'sy.title': { en: 'Copy accounts (experimental)', ru: 'Синхронизировать аккаунты (эксперимент)' },
-  'sy.undone': { en: 'Undone: {message}', ru: 'Возвращено: {message}' }
+  'rd.searchFailed': { en: 'Search did not answer: {message}', ru: 'Поиск не ответил: {message}' }
 })
 
 const UI_CARDS = E({
@@ -889,4 +843,4 @@ const CLEANUP = E({
   'cl.noAnswerFor': { en: 'the collector did not answer for this workspace', ru: 'сборщик не ответил по этому пространству' }
 })
 
-export const STRINGS = { ...COMMON, ...PLAN, ...MODEL, ...ACC, ...SYNC, ...SWITCH, ...SUMMARY, ...STAGE3, ...CARDS, ...SHOWS, ...WORKER, ...PANEL, ...UI_CANVAS, ...UI_FORMAT, ...UI_PANES, ...UI_CARDS, ...UI_SHOWS, ...DIGEST, ...LIMITCOST, ...MARKS, ...ADDON_B, ...CLEANUP }
+export const STRINGS = { ...COMMON, ...PLAN, ...MODEL, ...ACC, ...SWITCH, ...SUMMARY, ...STAGE3, ...CARDS, ...SHOWS, ...WORKER, ...PANEL, ...UI_CANVAS, ...UI_FORMAT, ...UI_PANES, ...UI_CARDS, ...UI_SHOWS, ...DIGEST, ...LIMITCOST, ...MARKS, ...ADDON_B, ...CLEANUP }

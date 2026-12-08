@@ -22,7 +22,7 @@ const swarm = buildSnapshot({
 
 const empty = { ...swarm, nodes: [], edges: [], counts: { working: 0, waiting: 0, finished: 0, total: 0 } }
 
-const en = { lang: 'en' as const, accountSync: false, summaryOn: false }
+const en = { lang: 'en' as const, summaryOn: false }
 /** English demo and first run: the pictures in README → How to open. */
 function demoEn() {
   setLang('en')

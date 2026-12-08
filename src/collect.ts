@@ -47,35 +47,6 @@ function managedKey(provider: ShellId, a: RawAcc): string {
   return fingerprint(provider, identity)
 }
 
-/**
- * Папки входа аккаунтов этого компьютера — только для копирования на другой компьютер (в отчёт не идут).
- * Сломанный вход (Orca просит войти заново) помечается: копировать его бессмысленно.
- */
-export function localSources(raw: unknown, codexHome: string): import('./accsync').LocalSource[] {
-  const r = (raw ?? {}) as RawList & { claude?: RawProv & { accounts?: (RawAcc & { home?: unknown })[] } }
-  const rl = r.rateLimits ?? {}
-  const inactive = new Map((r.inactiveClaudeAccounts ?? rl.inactiveClaudeAccounts ?? []).map((a) => [a.accountId, a.rateLimits as { error?: unknown } | null]))
-  const out: import('./accsync').LocalSource[] = []
-  const active = typeof r.claude?.activeAccountId === 'string' ? r.claude.activeAccountId : null
-  ;(r.claude?.accounts ?? []).forEach((a, i) => {
-    if (typeof a.id !== 'string' || typeof a.home !== 'string') return
-    const err = clean(inactive.get(a.id)?.error)
-    out.push({
-      key: managedKey('claude', a),
-      provider: 'claude',
-      label: [clean(a.organizationName) ?? t('acc.numbered', { n: i + 1 }), clean(a.planType)].filter(Boolean).join(' · '),
-      home: a.home,
-      active: a.id === active,
-      broken: err && /sign in again|войдите/i.test(err) ? err : null
-    })
-  })
-  const sys = r.codex?.systemDefault
-  if (sys?.hasAuth === true && typeof sys.providerAccountId === 'string' && sys.providerAccountId) {
-    out.push({ key: fingerprint('codex', `acct:${sys.providerAccountId}`), provider: 'codex', label: `Codex · ${t('acc.systemLower')}`, home: codexHome, active: !r.codex?.activeAccountId, broken: null })
-  }
-  return out
-}
-
 /** Аккаунты этого компьютера по `orca account list`: подпись без почт, отпечаток, активный, окна лимита. */
 export function collectAccounts(raw: unknown): CollectAccount[] {
   const r = (raw ?? {}) as RawList

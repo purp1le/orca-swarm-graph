@@ -37,9 +37,8 @@ import { installLimitCost } from './limitcost'
 import { installMarks } from './marksworker'
 import { installCleanup } from './cleanup'
 import { agyDirs, nodeSqliteOpener, readAntigravity, type AgyCache, type OpenAgyDb } from './agy'
-import { accountsView, buildReport, isReport, localSources, type HostCollect } from './collect'
-import { parseSshHosts, planSync, realExec, runItem, undoItem, type Exec, type SyncJournalEntry } from './accsync'
-import { homedir, hostname } from 'node:os'
+import { accountsView, buildReport, isReport, type HostCollect } from './collect'
+import { hostname } from 'node:os'
 import type { CollectReport } from './protocol'
 import { installAddonB } from './addonb'
 
@@ -81,13 +80,6 @@ export const TIMING = {
   hostWaitMs: 4_000,
   runShowMs: 600_000
 }
-
-let execOverride: Exec | null = null
-/** Для тестов: подменить запуск ssh/tar при синхронизации аккаунтов. */
-export function setSyncExecForTests(e: Exec | null): void {
-  execOverride = e
-}
-export const SYNC_JOURNAL_KEY = 'syncJournal'
 
 let agyOverride: { open: OpenAgyDb | null; dirs: string[] } | null = null
 /** Для тестов: подменить базу Antigravity. */
@@ -190,7 +182,6 @@ export default function activate(orca: OrcaWorkerApi): void {
   let accountsRaw: unknown = null
   let accountsError: string | null = null
   let collectorOnly = hasCollectorMark(pluginRoot())
-  let sshHostsText = ''
   /** Antigravity: беседы из его собственной базы (только счётчики). */
   const agyCache: AgyCache = new Map()
   let agySessions: RawSession[] = []
@@ -203,7 +194,6 @@ export default function activate(orca: OrcaWorkerApi): void {
   let renameLog: RenameEntry[] = []
   let renameSkip = new Set<string>()
   let autoRename = false
-  let accountSync = false
   let summaryOn = false
   let openOnStart = true
   let demo = false
@@ -225,14 +215,12 @@ export default function activate(orca: OrcaWorkerApi): void {
       if (typeof s.refreshSeconds === 'number' && s.refreshSeconds >= 10) watchSeconds = Math.min(600, s.refreshSeconds)
       cliPath = resolveCli(typeof s.orcaCli === 'string' ? s.orcaCli.trim() : null)
       autoRename = s.autoRename === true
-      accountSync = s.accountSync === true
       summaryOn = s.summaryOn === true
       openOnStart = s.openOnStart !== false
       collectorOnly = s.collectorOnly === true || hasCollectorMark(pluginRoot())
       // The name from the setting; a collector without one uses its computer's name.
       const named = typeof s.localName === 'string' ? s.localName.trim() : ''
       hosts.get('local')!.label = named || (collectorOnly ? collectorName(pluginRoot()) : t('host.local'))
-      sshHostsText = typeof s.sshHosts === 'string' ? s.sshHosts : ''
     } catch {
       // Настройки недоступны: значения по умолчанию.
     }
@@ -490,76 +478,6 @@ export default function activate(orca: OrcaWorkerApi): void {
       agyError
     })
   }
-
-  // ---------- синхронизация аккаунтов ----------
-
-  const syncExec = (): Exec => execOverride ?? realExec
-  function syncSources() {
-    return localSources(accountsRaw, process.env.CODEX_HOME || join(homedir(), '.codex'))
-  }
-  async function syncPlanNow() {
-    await loadSettings()
-    // Свежие данные сборщиков: план строится по тому, что есть на компьютерах сейчас.
-    collectAt = 0
-    await ensureSnapshot(true)
-    return planSync(snapshot!.accounts, syncSources(), parseSshHosts(sshHostsText))
-  }
-  async function journal(): Promise<SyncJournalEntry[]> {
-    return ((await orca.storage.get(SYNC_JOURNAL_KEY).catch(() => null)) as SyncJournalEntry[] | null) ?? []
-  }
-  orca.panels.handle('swarm.syncPlan', async () => {
-    await loadSettings()
-    if (!accountSync) throw new Error(t('sync.off'))
-    const plan = await syncPlanNow()
-    const j = await journal()
-    return { ...plan, journal: j.slice(0, 30).map(({ remoteAccountId: _r, ...v }) => v) }
-  })
-  orca.panels.handle('swarm.syncRun', async ({ ids }) => {
-    await loadSettings()
-    if (!accountSync) throw new Error(t('sync.off'))
-    if (collectorOnly) throw new Error(t('w.syncOnCollector'))
-    const plan = await syncPlanNow()
-    const ssh = parseSshHosts(sshHostsText)
-    const sources = syncSources()
-    const rows = []
-    const j = await journal()
-    for (const id of ids.slice(0, 20)) {
-      const item = plan.items.find((x) => x.id === id)
-      const src = item && sources.find((s) => s.key === item.key)
-      if (!item || !src) {
-        rows.push({ id, ok: false, message: t('w.notInPlan') })
-        continue
-      }
-      let row
-      try {
-        row = await runItem(syncExec(), item, src, ssh[item.to])
-      } catch (e) {
-        row = { id, ok: false, message: shortError(e), remoteAccountId: null }
-      }
-      rows.push({ id: row.id, ok: row.ok, message: row.message })
-      j.unshift({ id: `${Date.now()}-${j.length}`, at: Date.now(), key: item.key, provider: item.provider, to: item.to, remoteAccountId: row.remoteAccountId, ok: row.ok, message: row.message, undoneAt: null })
-      orca.log(`account copy ${item.key} → ${item.to}: ${row.ok ? 'ok' : 'failed'}`)
-    }
-    await orca.storage.set(SYNC_JOURNAL_KEY, j.slice(0, 100))
-    collectAt = 0
-    void kick('all', true)
-    return { rows }
-  })
-  orca.panels.handle('swarm.syncUndo', async ({ id }) => {
-    const j = await journal()
-    const e = j.find((x) => x.id === id)
-    if (!e || !e.ok || e.undoneAt) return { ok: false, message: t('w.nothingToUndo') }
-    const h = parseSshHosts(sshHostsText)[e.to]
-    if (!h) return { ok: false, message: t('sync.noSsh') }
-    const r = await undoItem(syncExec(), e, h)
-    if (r.ok) {
-      e.undoneAt = Date.now()
-      await orca.storage.set(SYNC_JOURNAL_KEY, j)
-      collectAt = 0
-      void kick('all', true)
-    }
-    return r
-  })
 
   // Сборщик: этот компьютер отвечает холсту на другом. Почт и секретов в ответе нет.
   orca.panels.handle('swarm.collect', async () => {
@@ -869,7 +787,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   /** Switches for the views. */
   function options(): SnapshotOptions {
-    return { lang: getLang(), accountSync, demo, summaryOn }
+    return { lang: getLang(), demo, summaryOn }
   }
 
   function demoView(): Snapshot {

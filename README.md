@@ -27,7 +27,7 @@ orca plugin install purp1le/orca-swarm-graph
 ```
 
 Orca shows what the plugin asks for (see [Security](#security)) and prints the exact command to approve it:
-`orca plugin install purp1le/orca-swarm-graph --approve <fingerprint>`. A specific version: `purp1le/orca-swarm-graph@v0.3.2`.
+`orca plugin install purp1le/orca-swarm-graph --approve <fingerprint>`. A specific version: `purp1le/orca-swarm-graph@v0.3.3`.
 Installed from GitHub, the plugin key is `purp1le.swarm-graph`.
 
 From a folder (a clone, or to hack on it):
@@ -131,8 +131,6 @@ Orca → Settings → Plugins → Swarm Graph.
 | Polling while the canvas is open | 20 s | servers; local changes arrive as events |
 | This computer’s name | — | label on the canvas |
 | Collector only | off | for a server nobody looks at |
-| Accounts: copy sign-ins between computers | **off** | experimental, see [Limitations](#limitations) |
-| Accounts: SSH to computers | — | only for copying sign-ins |
 | Path to the orca CLI | — | found automatically |
 | Cards: store folder | — | default per OS, see docs/cards.md |
 | Cards: pipeline passports | — | JSON `{project: path to a passport file}` |
@@ -207,22 +205,37 @@ the canvas file. **Files it removes:** only working copies in a confirmed cleanu
 
 **Network.** The plugin makes no network requests of its own. Servers are reached through Orca's existing connection.
 Two opt-in features send data elsewhere: the model summary and the digest's model recap that uses it (new parts of
-session conversations go to a Claude session, so to Anthropic, with no tools) and copying sign-ins (sign-in files go over SSH to your other computer; they are never
-read or printed by the plugin).
+session conversations go to a Claude session, so to Anthropic, with no tools).
 
 ## Limitations
 
-- **Copying sign-ins is experimental.** It drives Orca through undocumented internal methods
-  (`scripts/orca-account-rpc.cjs` loads Orca's own runtime client from the installed app), which may change in any Orca
-  release. A copied sign-in shares its refresh key with the original: when one computer refreshes it, the other is signed
-  out ("Sign in again") — seen after about 5 hours. Claude and Codex only; the receiving computer must be Windows with
-  OpenSSH. Antigravity sign-ins are encrypted per computer and cannot be copied.
 - A collector must be a development-loaded folder (see above); an installed plugin cannot answer another computer.
 - The subscription switch works on this computer only: `account list` and `account select` do not take `--environment`.
   Orca chats (not terminal sessions) cannot be stopped by the plugin and are listed as untouched.
 - Antigravity token counts read an undocumented database format; if it changes, those conversations are skipped.
 - Tested on Linux with a Windows collector. macOS is untested.
 - Code comments are partly in Russian.
+
+## Uninstall
+
+```sh
+orca plugin uninstall purp1le.swarm-graph   # installed from GitHub
+orca plugin dev unload local.swarm-graph    # loaded from a folder
+```
+
+Orca removes the plugin's files and approval. What the plugin made outside its folder stays; remove it by hand:
+
+- **Card store** (cards, digests, marks, image copies, the agents' `inbox/`). If you set *Cards: store folder*
+  (`showsDir`), delete that folder instead.
+  ```sh
+  rm -rf ~/.local/share/swarm-graph                    # Linux (or "$XDG_DATA_HOME/swarm-graph")
+  rm -rf ~/Library/Application\ Support/swarm-graph    # macOS
+  rmdir /s /q "%LOCALAPPDATA%\swarm-graph"             # Windows (cmd)
+  ```
+- **Canvas**: the `.swarm-graph/` folder in the workspace where the canvas was created
+  (`rm -rf <workspace>/.swarm-graph`), or the `.swarm` file you named in *Canvas file*.
+- **A collector set up with `scripts/deploy.sh`**: on that computer run `orca plugin dev unload local.swarm-graph`, then
+  delete the folder it was copied to (`deploy.remoteDir` or `SG_REMOTE_DIR`).
 
 ## Development
 

@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "swarm-graph",
   "name": "Swarm Graph",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "One canvas for a swarm of agents: who works on what on every computer, who waits for you, and where the work is heading. Cards from agents, a decision desk and a live pipeline passport.",
   "author": {
     "name": "purp1le"
@@ -158,20 +158,6 @@
         "description": "For a computer where nobody looks at the canvas (a server): the plugin only answers the canvas on another computer — sessions, tokens and accounts without addresses. It does not poll other computers, rename anything or run the summary. Needs a development-loaded copy (see README → Several computers).",
         "type": "boolean",
         "default": false
-      },
-      {
-        "key": "accountSync",
-        "title": "Accounts: copy sign-ins between computers (experimental)",
-        "description": "Off by default. Shows “Copy accounts…” in the Accounts panel: copies an account’s sign-in files over SSH to another computer and registers them in its Orca through undocumented internal Orca methods. A copy shares the refresh key with the original, so one computer may be signed out when the other refreshes it. See README → Limitations.",
-        "type": "boolean",
-        "default": false
-      },
-      {
-        "key": "sshHosts",
-        "title": "Accounts: SSH to computers",
-        "description": "Only for “Copy accounts”. JSON {computer name in Orca: {\"ssh\": \"user@host\", \"key\": \"path to an SSH key on this computer\", \"pluginDir\": \"plugin folder there\"}}. The plugin passes the key path to ssh and never reads the key.",
-        "type": "string",
-        "default": ""
       },
       {
         "key": "orcaCli",

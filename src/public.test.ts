@@ -89,24 +89,21 @@ test('manifest: risky features are off by default, nothing personal in defaults'
   const d = Object.fromEntries(m.contributes.settings.map((s) => [s.key, s.default]))
   assert.equal(d.autoRename, false)
   assert.equal(d.summaryOn, false)
-  assert.equal(d.accountSync, false)
   assert.equal(d.openOnStart, true)
   assert.equal(d.language, 'auto')
-  for (const k of ['planPath', 'passports', 'sshHosts', 'localName', 'canvasFile', 'showsDir']) assert.equal(d[k], '', k)
+  for (const k of ['planPath', 'passports', 'localName', 'canvasFile', 'showsDir']) assert.equal(d[k], '', k)
 })
 
-test('worker in English with no settings: neutral names, “Other” group, account copying refused', async () => {
+test('worker in English with no settings: neutral names, “Other” group', async () => {
   main.setPluginRootForTests(mkdtempSync(join(tmpdir(), 'sg-root-')))
   const w = await mountWorker(main, { host: host({ language: 'en' }) })
   try {
     const s = await w.request('swarm.snapshot', { fresh: true })
     assert.deepEqual(s.groups.map((g) => g.name), ['Other'])
     assert.equal(s.hosts[0].label, 'this computer')
-    assert.deepEqual(s.options, { lang: 'en', accountSync: false, demo: false, summaryOn: false })
+    assert.deepEqual(s.options, { lang: 'en', demo: false, summaryOn: false })
     assert.equal(s.renames.auto, false)
     assert.equal(s.summary.enabled, false)
-    await assert.rejects(() => w.request('swarm.syncPlan', {}), /Copying accounts is off/)
-    await assert.rejects(() => w.request('swarm.syncRun', { ids: ['x'] }), /Copying accounts is off/)
   } finally {
     await w.deactivate()
   }
@@ -164,7 +161,7 @@ test('canvas opens by itself once per Orca start when “Open the canvas when Or
 
 test('swarm.local.json next to the plugin is written into the settings once per file version', async () => {
   const root = mkdtempSync(join(tmpdir(), 'sg-root-'))
-  writeFileSync(join(root, 'swarm.local.json'), JSON.stringify({ settings: { language: 'ru', localName: 'Studio', autoRename: true }, deploy: { ssh: 'user@host' } }))
+  writeFileSync(join(root, 'swarm.local.json'), JSON.stringify({ settings: { language: 'ru', localName: 'Studio', autoRename: true }, deploy: { env: 'build-box' } }))
   main.setPluginRootForTests(root)
   const h = host({ language: 'en' })
   const w = await mountWorker(main, { host: h })
