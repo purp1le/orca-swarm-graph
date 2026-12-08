@@ -1,0 +1,229 @@
+{
+  "manifestVersion": 2,
+  "id": "swarm-graph",
+  "name": "Swarm Graph",
+  "version": "0.2.0",
+  "description": "One canvas for a swarm of agents: who works on what on every computer, who waits for you, and where the work is heading. Cards from agents, a decision desk and a live pipeline passport.",
+  "author": {
+    "name": "purp1le"
+  },
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.291"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "who",
+        "title": "Swarm Graph",
+        "icon": "activity",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "canvas",
+        "title": "Swarm Graph",
+        "extensions": [
+          ".swarm"
+        ],
+        "entry": "editor/main.ts",
+        "frame": "isolated"
+      }
+    ],
+    "commands": [
+      {
+        "id": "swarm-graph.open",
+        "title": "Swarm Graph: open the canvas"
+      },
+      {
+        "id": "swarm-graph.refresh",
+        "title": "Swarm Graph: refresh now"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "swarm-graph.open",
+        "key": "Mod+Shift+G"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "swarm",
+        "text": "Swarm Graph",
+        "icon": "activity",
+        "tone": "neutral",
+        "tooltip": "Open the Swarm Graph canvas",
+        "command": "swarm-graph.open"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      },
+      {
+        "on": "workspace.created"
+      },
+      {
+        "on": "workspace.removed"
+      }
+    ],
+    "settings": [
+      {
+        "key": "language",
+        "title": "Language",
+        "description": "Interface language: auto (Russian if the system locale is Russian, otherwise English), English or Russian.",
+        "type": "string",
+        "enum": [
+          "auto",
+          "en",
+          "ru"
+        ],
+        "default": "auto"
+      },
+      {
+        "key": "openOnStart",
+        "title": "Open the canvas when Orca starts",
+        "description": "Open the Swarm Graph tab once per Orca start. The canvas file is created in .swarm-graph/ of the focused workspace (the folder ignores itself in git) unless “Canvas file” says otherwise. The canvas also opens from the status bar, the right panel button, the command palette and Mod+Shift+G.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "canvasFile",
+        "title": "Canvas file",
+        "description": "Optional: a .swarm file inside an Orca workspace on this computer. Empty — the last used place, or <focused workspace>/.swarm-graph/Swarm Graph.swarm.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "planPath",
+        "title": "Direction: plan file or folder",
+        "description": "Optional: where the Direction panel reads a goal and items from (Markdown with “Goal:” and a list). A folder: every plan file in it except INBOX and TEMPLATE. Empty — no plan.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "summaryOn",
+        "title": "Direction: model summary",
+        "description": "Off by default; costs tokens. Every period, read what is new in the swarm’s sessions and ask a model (a service Claude session without tools) to say briefly where the work is heading. Only the new parts and the previous summary are sent; nothing is sent to the swarm’s agents.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "summaryModel",
+        "title": "Direction: summary model",
+        "description": "Claude model id for the summary service session.",
+        "type": "string",
+        "default": "claude-sonnet-5-5"
+      },
+      {
+        "key": "summaryMinutes",
+        "title": "Direction: summary period (minutes)",
+        "description": "While the canvas or the panel is open. When closed — at most once an hour. A pass runs only when sessions have news.",
+        "type": "integer",
+        "default": 15,
+        "minimum": 5,
+        "maximum": 720
+      },
+      {
+        "key": "autoRename",
+        "title": "Readable names: rename automatically",
+        "description": "Off by default. Give readable names (“Group · task”) to workspaces, chats and tabs with random or generic names. Main workspaces, branches, folders and paths are never touched. Every rename goes to the log on the canvas with an undo button. Without this switch the canvas only suggests names.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "refreshSeconds",
+        "title": "Polling while the canvas is open (seconds)",
+        "description": "How often to re-read servers while the canvas or the panel is open. Local changes arrive as events right away.",
+        "type": "integer",
+        "default": 20,
+        "minimum": 10,
+        "maximum": 600
+      },
+      {
+        "key": "localName",
+        "title": "This computer’s name",
+        "description": "How the plugin names this computer on the canvas. Empty — “this computer”; a collector uses its host name.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "collectorOnly",
+        "title": "Collector only",
+        "description": "For a computer where nobody looks at the canvas (a server): the plugin only answers the canvas on another computer — sessions, tokens and accounts without addresses. It does not poll other computers, rename anything or run the summary. Needs a development-loaded copy (see README → Several computers).",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "accountSync",
+        "title": "Accounts: copy sign-ins between computers (experimental)",
+        "description": "Off by default. Shows “Copy accounts…” in the Accounts panel: copies an account’s sign-in files over SSH to another computer and registers them in its Orca through undocumented internal Orca methods. A copy shares the refresh key with the original, so one computer may be signed out when the other refreshes it. See README → Limitations.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "sshHosts",
+        "title": "Accounts: SSH to computers",
+        "description": "Only for “Copy accounts”. JSON {computer name in Orca: {\"ssh\": \"user@host\", \"key\": \"path to an SSH key on this computer\", \"pluginDir\": \"plugin folder there\"}}. The plugin passes the key path to ssh and never reads the key.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "orcaCli",
+        "title": "Path to the orca CLI",
+        "description": "Empty — find it automatically.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "showsDir",
+        "title": "Cards: store folder",
+        "description": "Where the plugin keeps agent cards (cards.jsonl, append-only), image copies and the inbox/ folder agents drop cards into. Empty — ~/.local/share/swarm-graph/shows (macOS: ~/Library/Application Support/swarm-graph/shows, Windows: %LOCALAPPDATA%\\swarm-graph\\shows).",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "passports",
+        "title": "Cards: pipeline passports",
+        "description": "Optional: JSON {project: path to a passport file}, e.g. {\"Acme\": \"/path/to/docs/pipeline-passport.md\"}. The file is only read: a Markdown table | # | Step | Engine | Decision | Run | (Russian headers work too). Empty — steps come only from “pipeline step” cards.",
+        "type": "string",
+        "default": ""
+      }
+    ],
+    "hooks": [
+      {
+        "event": "agent.launch.before"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "history:read"
+    },
+    {
+      "kind": "agent:launch"
+    }
+  ],
+  "repository": "https://github.com/purp1le/orca-swarm-graph",
+  "homepage": "https://github.com/purp1le/orca-swarm-graph"
+}

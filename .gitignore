@@ -1,0 +1,11 @@
+node_modules
+.orca/
+# personal settings and deploy target (see README → "Personal settings")
+swarm.local.json
+# marker written by scripts/deploy.sh on a collector computer
+collector-only
+# canvases are personal working files
+*.swarm
+.swarm-graph/
+# old local screenshots
+shots/
