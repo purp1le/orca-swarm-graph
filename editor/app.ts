@@ -11,6 +11,7 @@ import { wireDigestCanvas } from './digest'
 import { installLimitCost } from './limitcost'
 import { installMarks } from './marks'
 import { installAddonBEditor } from './addonb'
+import { CLEANUP_ICON, createCleanup } from './cleanup'
 import { t } from '../src/i18n'
 import { esc, fmtClock, fmtDuration, fmtTokens, limitLine, limitWorst, stateLabel, statusLabel } from './format'
 
@@ -38,22 +39,26 @@ export function startApp(): void {
     usage: svg('M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5'),
     renames: svg('M2.5 8.5 8 3h5.5v5.5L8 14zM10.5 5.5h.01'),
     groups: svg('M8 2 14 5 8 8 2 5zM2 8l6 3 6-3M2 11l6 3 6-3'),
-    account: svg('M2.5 5.5h10l-2.5-2.5M13.5 10.5h-10l2.5 2.5')
+    account: svg('M2.5 5.5h10l-2.5-2.5M13.5 10.5h-10l2.5 2.5'),
+    cleanup: CLEANUP_ICON
   }
 
-  type PaneId = 'direction' | 'usage' | 'renames' | 'groups' | 'account'
+  type PaneId = 'direction' | 'usage' | 'renames' | 'groups' | 'account' | 'cleanup'
+  // Workspace cleanup (editor/cleanup.ts): the pane listens to its own buttons and Esc.
+  const cleanup = createCleanup({ bodyId: 'cleanupPane', toast: (msg, bad, ms) => toast(msg, bad, ms) })
   const PANES: { id: PaneId; title: string; short: string }[] = [
     { id: 'direction', title: t('ui.pane.direction'), short: t('ui.pane.directionShort') },
     { id: 'usage', title: t('ui.pane.usage'), short: t('ui.pane.usageShort') },
     { id: 'renames', title: t('ui.pane.renames'), short: t('ui.pane.renamesShort') },
     { id: 'groups', title: t('ui.pane.groups'), short: t('ui.pane.groupsShort') },
-    { id: 'account', title: t('ui.pane.account'), short: t('ui.pane.accountShort') }
+    { id: 'account', title: t('ui.pane.account'), short: t('ui.pane.accountShort') },
+    { id: 'cleanup', title: cleanup.title, short: cleanup.short }
   ]
   const PANE_TOOLS: Partial<Record<PaneId, string>> = {
     renames:
       `<label class="switch" title="${t('ui.autoRenameTip')}"><input type="checkbox" id="autoRename"> ${t('ui.autoRenameShort')}</label>`
   }
-  const PANE_BODY: Record<PaneId, string> = { direction: 'plans', groups: 'groups', usage: 'usage', renames: 'renames', account: 'switchPane' }
+  const PANE_BODY: Record<PaneId, string> = { direction: 'plans', groups: 'groups', usage: 'usage', renames: 'renames', account: 'switchPane', cleanup: 'cleanupPane' }
   const ICON_LEGEND = svg('M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM6.2 6.2a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4M8 11.6h.01')
 
   const app = document.createElement('div')

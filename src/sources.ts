@@ -9,6 +9,7 @@ import type { RawDispatch, RawMail, RawWorktree } from './model'
 import type { RawTerminal } from './rename'
 import { isPlanCandidate, parsePlan } from './plan'
 import { locale, t } from './i18n'
+import { cleanupAllowed } from './cleanup-allow'
 
 /** Запускает `orca <args>` и возвращает разобранный JSON (`result`), либо бросает ошибку. */
 export type CliRunner = (args: string[], timeoutMs: number) => Promise<unknown>
@@ -108,6 +109,8 @@ export async function withMailSend<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 export function assertAllowed(args: string[]): void {
+  // Workspace cleanup has its own allow-list (src/cleanup-allow.ts).
+  if (cleanupAllowed(args)) return
   if (args[0] === 'plugin') {
     const req = PLUGIN_REQUESTS.find((r) => r.head.every((a, i) => args[i] === a))
     if (!req) throw new Error(`command not allowed: ${args.slice(0, 5).join(' ')}`)

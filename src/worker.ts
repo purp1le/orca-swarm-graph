@@ -35,6 +35,7 @@ import { installShows, type AgentInfo } from './shows'
 import { installDigest } from './digest'
 import { installLimitCost } from './limitcost'
 import { installMarks } from './marksworker'
+import { installCleanup } from './cleanup'
 import { agyDirs, nodeSqliteOpener, readAntigravity, type AgyCache, type OpenAgyDb } from './agy'
 import { accountsView, buildReport, isReport, localSources, type HostCollect } from './collect'
 import { parseSshHosts, planSync, realExec, runItem, undoItem, type Exec, type SyncJournalEntry } from './accsync'
@@ -1173,6 +1174,14 @@ export default function activate(orca: OrcaWorkerApi): void {
     dispatches: (host) => [...hosts.values()].find((h) => (h.env ? h.env.name : 'local') === host)?.dispatches ?? []
   })
   disposeHandlers.push(() => addonB.dispose())
+
+  // Cleanup of finished workspaces (src/cleanup.ts).
+  installCleanup({
+    orca,
+    run,
+    localLabel: () => hosts.get('local')!.label,
+    remotes: () => [...hosts.values()].filter((h) => h.env).map((h) => ({ host: (h.env as Environment).name, hostLabel: h.label, ok: h.ok }))
+  })
 
   // Первый фоновый прогон чуть позже старта, чтобы не мешать запуску Orca.
   schedule(5_000)

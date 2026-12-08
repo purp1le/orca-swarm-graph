@@ -273,6 +273,22 @@
         "description": "Read only (orca agent read), at most once every 3 minutes per session: this shows loops, repeated errors and compactions. Off — only “no activity” and permission requests.",
         "type": "boolean",
         "default": true
+      },
+      {
+        "key": "cleanupIdleDays",
+        "title": "Cleanup: days without activity",
+        "description": "“Cleanup” suggests removing a workspace that has no live agent, no open terminal, nothing uncommitted and no activity for this many days. Only what you select is removed, after a confirmation window; branches stay in git.",
+        "type": "integer",
+        "default": 7,
+        "minimum": 1,
+        "maximum": 365
+      },
+      {
+        "key": "cleanupRemote",
+        "title": "Cleanup: allow removal from another computer",
+        "description": "Off by default. On a collector: let the canvas on another computer remove workspaces of this computer that you selected and confirmed there. Off — this computer only reports its workspaces and refuses removal.",
+        "type": "boolean",
+        "default": false
       }
     ],
     "hooks": [
