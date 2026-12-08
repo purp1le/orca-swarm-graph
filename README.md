@@ -27,7 +27,7 @@ orca plugin install purp1le/orca-swarm-graph
 ```
 
 Orca shows what the plugin asks for (see [Security](#security)) and prints the exact command to approve it:
-`orca plugin install purp1le/orca-swarm-graph --approve <fingerprint>`. A specific version: `purp1le/orca-swarm-graph@v0.3.1`.
+`orca plugin install purp1le/orca-swarm-graph --approve <fingerprint>`. A specific version: `purp1le/orca-swarm-graph@v0.3.2`.
 Installed from GitHub, the plugin key is `purp1le.swarm-graph`.
 
 From a folder (a clone, or to hack on it):
@@ -177,8 +177,9 @@ Swarm Graph is a `trusted-worker` plugin: its worker runs with your user's right
 
 **Orca access it asks for:** `workspace:read`, `workspace:write` (renaming workspaces, only when automatic renaming is on),
 `agent:read`, `history:read` (token counts), `agent:launch` (the summary session and resuming sessions after a subscription
-switch), `storage:own`, `settings:own`, and the hook `agent.launch.before` (adds `--tools "" --strict-mcp-config` to its own
-summary launch only).
+switch), `notifications:show` (only to say why the canvas could not be opened, so a failed click or start is never
+silent; nothing else sends notifications), `storage:own`, `settings:own`, and the hook `agent.launch.before` (adds
+`--tools "" --strict-mcp-config` to its own summary launch only).
 
 **It also runs the `orca` CLI from its code**, which reaches further than the access list above. Every command goes
 through an allow-list in [`src/sources.ts`](src/sources.ts); anything else is refused:

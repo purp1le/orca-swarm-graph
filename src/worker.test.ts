@@ -110,9 +110,10 @@ test('холст не открывается без единого простр�
 })
 
 /** A worker whose Orca shows `shown` until `workspace.open` names another workspace (or never moves, with `stuck`). */
-function openHost(dir: string, shown: string | null, opts: { stuck?: boolean; canvasFile?: string } = {}) {
+function openHost(dir: string, shown: string | null, opts: { stuck?: boolean; canvasFile?: string; capabilities?: string[] } = {}) {
   let current = shown
   return mockHost({
+    ...(opts.capabilities ? { capabilities: opts.capabilities } : {}),
     settings: { language: 'ru', planPath: '/nonexistent/plan/', refreshSeconds: 20, localName: 'ноутбук', canvasFile: opts.canvasFile ?? join(dir, 'sub', 'SWARM GRAPH.swarm'), orcaCli: '' },
     results: {
       'workspace.list': { workspaces: [{ id: 'ws1', kind: 'folder', name: 'swarm', path: dir, branch: null, hostId: 'local' }, { id: 'bot', kind: 'folder', name: 'Planner', path: join(dir, '..', 'bot'), branch: null, hostId: 'local' }], truncated: false },
@@ -165,6 +166,25 @@ test('если Orca так и не показала холст — сообще�
   assert.match(r.message, /Orca показывает другое/)
   assert.equal(worker.host.callsOf('notifications.show').length, 1)
   assert.ok(worker.logs.some((l) => /open canvas \(panel\): failed: /.test(l)))
+  // 0.3.1 lacked notifications:show, so Orca refused this call and nothing reached the screen.
+  await flush()
+  assert.deepEqual(worker.host.refusals, [])
+  assert.ok(worker.logs.some((l) => /open canvas \(panel\): notification shown/.test(l)), worker.logs.join('\n'))
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('отказ Orca в уведомлении попадает в журнал, а не теряется', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'swarm-graph-'))
+  mkdirSync(join(dir, 'sub'))
+  const manifest = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8')) as { capabilities: { kind: string }[] }
+  const without = manifest.capabilities.map((c) => c.kind).filter((k) => k !== 'notifications:show')
+  const worker = await mountWorker(main, { host: openHost(dir, 'bot', { stuck: true, capabilities: without }) })
+  const r = await worker.request('swarm.openCanvas', {})
+  assert.equal(r.ok, false)
+  await flush()
+  assert.deepEqual(worker.host.refusals.map((x) => [x.method, x.code]), [['notifications.show', 'capability_denied']])
+  assert.ok(worker.logs.some((l) => /open canvas \(panel\): notification refused: /.test(l)), worker.logs.join('\n'))
   await worker.deactivate()
   rmSync(dir, { recursive: true, force: true })
 })
@@ -189,3 +209,8 @@ test('событие смены состояния агента перечиты
   assert.deepEqual(worker.refusals, [])
   await worker.deactivate()
 })
+
+/** Lets the notification's fire-and-forget promise settle. */
+function flush(): Promise<void> {
+  return new Promise((r) => setTimeout(r, 0))
+}

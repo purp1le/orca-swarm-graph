@@ -27,7 +27,7 @@ orca plugin install purp1le/orca-swarm-graph
 ```
 
 Orca покажет, какой доступ просит плагин (см. [Безопасность](#безопасность)), и напечатает точную команду одобрения:
-`orca plugin install purp1le/orca-swarm-graph --approve <отпечаток>`. Конкретная версия — `purp1le/orca-swarm-graph@v0.3.1`.
+`orca plugin install purp1le/orca-swarm-graph --approve <отпечаток>`. Конкретная версия — `purp1le/orca-swarm-graph@v0.3.2`.
 Установленный с GitHub плагин называется `purp1le.swarm-graph`.
 
 Из папки (клон или для доработки):
@@ -177,8 +177,9 @@ Swarm Graph — плагин `trusted-worker`: его воркер работа�
 
 **Доступ Orca, который он просит:** `workspace:read`, `workspace:write` (переименование пространств, только при включённом
 автопереименовании), `agent:read`, `history:read` (счётчик токенов), `agent:launch` (служебная сессия сводки и
-продолжение сессий после смены подписки), `storage:own`, `settings:own` и хук `agent.launch.before` (добавляет
-`--tools "" --strict-mcp-config` только к своему запуску сводки).
+продолжение сессий после смены подписки), `notifications:show` (только чтобы сказать, почему не открылся холст, и
+неудачное нажатие или открытие при запуске не проходило молча; других уведомлений нет), `storage:own`, `settings:own` и
+хук `agent.launch.before` (добавляет `--tools "" --strict-mcp-config` только к своему запуску сводки).
 
 **Кроме того, он вызывает CLI `orca` из кода**, и это шире списка доступа выше. Каждая команда проходит белый список в
 [`src/sources.ts`](src/sources.ts), всё остальное отклоняется:

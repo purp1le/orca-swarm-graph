@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2 — 2026-12-08
+
+- Fix: the notification that says why the canvas could not be opened never showed in 0.3.1. The plugin did not ask for
+  `notifications:show`, Orca refused the call, and the refusal was dropped. The plugin now asks for `notifications:show`
+  (you approve it once when updating) and uses it only for that message; a refusal, if any, is a line in the plugin log.
+- Listing in Orca's plugin catalog: a cover and six screenshots in the manifest (canvas, feed, decision desk, pipeline,
+  morning digest, workspace cleanup), from the demo shots in `docs/img/`.
+
 ## 0.3.1 — 2026-12-08
 
 - Opening the canvas always ends with it on screen. Every way in (status bar, right panel, palette, Mod+Shift+G, on

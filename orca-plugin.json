@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "swarm-graph",
   "name": "Swarm Graph",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "One canvas for a swarm of agents: who works on what on every computer, who waits for you, and where the work is heading. Cards from agents, a decision desk and a live pipeline passport.",
   "author": {
     "name": "purp1le"
@@ -311,6 +311,9 @@
       "kind": "settings:own"
     },
     {
+      "kind": "notifications:show"
+    },
+    {
       "kind": "workspace:write"
     },
     {
@@ -318,6 +321,42 @@
     },
     {
       "kind": "agent:launch"
+    }
+  ],
+  "cover": {
+    "path": "docs/img/canvas.png",
+    "alt": "The Swarm Graph canvas: agent cards grouped by project, the ones waiting for you outlined in orange, live counters on top"
+  },
+  "screenshots": [
+    {
+      "path": "docs/img/canvas.png",
+      "alt": "The canvas: agents on every computer grouped by project, with links between workers and the ones waiting for you outlined",
+      "caption": "Canvas"
+    },
+    {
+      "path": "docs/img/feed.png",
+      "alt": "The feed of cards from agents: a run result with before and after images and a decision with options",
+      "caption": "Feed"
+    },
+    {
+      "path": "docs/img/desk.png",
+      "alt": "The decision desk: one card that waits for the owner, shown large with its before and after images",
+      "caption": "Decision desk"
+    },
+    {
+      "path": "docs/img/pipeline.png",
+      "alt": "The pipeline passport: four steps with their engine, the owner’s decision and the last run, and the cards of the chosen step",
+      "caption": "Pipeline"
+    },
+    {
+      "path": "docs/img/digest.png",
+      "alt": "The morning digest card at the top of the feed: finished workers, what waits for you, what broke or got stuck, tokens and limits, newly deferred items",
+      "caption": "Morning digest"
+    },
+    {
+      "path": "docs/img/cleanup.png",
+      "alt": "Workspace cleanup: finished workspaces to tick for removal, and the ones left alone with the reason, such as a live agent or open terminal",
+      "caption": "Workspace cleanup"
     }
   ],
   "repository": "https://github.com/purp1le/orca-swarm-graph",

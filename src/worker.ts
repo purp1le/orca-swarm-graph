@@ -1040,7 +1040,11 @@ export default function activate(orca: OrcaWorkerApi): void {
   async function openCanvas(via: OpenVia = 'panel'): Promise<OpenResult> {
     const fail = (message: string): OpenResult => {
       orca.log(`open canvas (${via}): failed: ${message}`)
-      void orca.host.call('notifications.show', { title: 'Swarm Graph', body: message }).catch(() => undefined)
+      // The only notification the plugin sends: without it a failed click or start would show nothing.
+      void orca.host
+        .call('notifications.show', { title: 'Swarm Graph', body: message })
+        .then((r) => orca.log(`open canvas (${via}): notification ${r?.delivered ? 'shown' : 'not delivered'}`))
+        .catch((e) => orca.log(`open canvas (${via}): notification refused: ${shortError(e)}`))
       return { ok: false, message }
     }
     let target: Awaited<ReturnType<typeof canvasTarget>>
