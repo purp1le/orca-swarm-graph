@@ -150,7 +150,7 @@ test('из чата бота холст открывается в своём п�
   assert.equal(r.ok, true, r.message)
   const order = worker.host.calls.map((c) => c.method).filter((m) => m === 'workspace.open' || m === 'editor.open')
   assert.deepEqual(order, ['workspace.open', 'editor.open'])
-  assert.ok(worker.logs.some((l) => /opened in workspace “swarm” \(was showing another workspace\)/.test(l)), worker.logs.join('\n'))
+  assert.ok(worker.logs.some((l) => /opened in workspace “swarm” \(was showing folder workspace “Planner”\)/.test(l)), worker.logs.join('\n'))
   assert.equal(worker.host.callsOf('notifications.show').length, 0)
   await worker.deactivate()
   rmSync(dir, { recursive: true, force: true })

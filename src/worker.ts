@@ -942,11 +942,11 @@ export default function activate(orca: OrcaWorkerApi): void {
   }
 
   type OpenVia = 'panel' | 'command' | 'start' | 'read'
-  type LocalWorkspace = { id: string; path: string; name: string; branch: string | null }
+  type LocalWorkspace = { id: string; path: string; name: string; branch: string | null; kind: 'worktree' | 'folder' }
 
   async function localWorkspaces(): Promise<LocalWorkspace[]> {
     const list = await orca.host.call('workspace.list', {})
-    return list.workspaces.filter((w) => (w.hostId === 'local' || w.hostId === null) && w.path).map((w) => ({ id: w.id, path: w.path, name: w.name, branch: w.branch }))
+    return list.workspaces.filter((w) => (w.hostId === 'local' || w.hostId === null) && w.path).map((w) => ({ id: w.id, path: w.path, name: w.name, branch: w.branch, kind: w.kind }))
   }
 
   /** The workspace a file lies in (the deepest one). */
@@ -1023,6 +1023,14 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   }
 
+  /** For the log: what Orca showed before — a folder (a bot's chat lives in one) or a git workspace, and its name. */
+  async function describeWorkspace(id: string | null | undefined): Promise<string> {
+    if (id === undefined) return 'unknown'
+    if (id === null) return 'no workspace'
+    const w = (await localWorkspaces().catch(() => [] as LocalWorkspace[])).find((x) => x.id === id)
+    return w ? `${w.kind === 'folder' ? 'folder' : 'git'} workspace “${w.name}”` : 'a workspace on another host'
+  }
+
   /**
    * Open the canvas and make sure it is on screen. `editor.open` alone opens the tab inside the canvas's workspace but
    * leaves the view where it was (a bot chat, another workspace, Settings), which looked like "nothing happened". So
@@ -1053,7 +1061,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     try {
       // Always, even when it is the focused one: this also leaves a bot chat, another workspace or Settings.
       await orca.host.call('workspace.open', { workspaceId: ws.id })
-      if (before !== ws.id) switched = ` (was showing ${before === undefined ? 'unknown' : before === null ? 'no workspace' : 'another workspace'})`
+      if (before !== ws.id) switched = ` (was showing ${await describeWorkspace(before)})`
     } catch (e) {
       return fail(t('w.openWsFailed', { workspace: ws.name, message: shortError(e) }))
     }
