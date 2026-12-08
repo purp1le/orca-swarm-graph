@@ -7,6 +7,7 @@ import { createReader } from './reader'
 import { createSwitch } from './switch'
 import { createSync } from './accsync'
 import { createShows, type ShowsView } from './shows'
+import { wireDigestCanvas } from './digest'
 import { t } from '../src/i18n'
 import { esc, fmtClock, fmtDuration, fmtTokens, limitLine, limitWorst, stateLabel, statusLabel } from './format'
 
@@ -228,6 +229,17 @@ export function startApp(): void {
   renderViews()
   // Сначала снимок роя, затем карточки (без забора с серверов: его делает воркер раз в минуту).
   void load().then(() => shows.load())
+  // Digest in the feed sees the live canvas nodes and jumps to a node on click (editor/digest.ts).
+  wireDigestCanvas({
+    app,
+    node: (id) => snap?.nodes.find((n) => n.id === id),
+    ready: () => snap !== null,
+    focus: (id) => {
+      setView('canvas')
+      focusNode(id)
+    },
+    toast: (msg, bad) => toast(msg, bad)
+  })
 
   // ---------- отрисовка ----------
 

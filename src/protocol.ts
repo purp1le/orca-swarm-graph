@@ -396,7 +396,7 @@ export type SyncJournalView = { id: string; at: number; key: string; provider: S
 
 // ---------- среда показов: карточки агентов ----------
 
-export type CardType = 'decision' | 'compare' | 'run' | 'step' | 'deferred'
+export type CardType = 'decision' | 'compare' | 'run' | 'step' | 'deferred' | 'digest'
 export type CardLink = { label: string; url: string }
 /** Кто прислал: имя и оболочка — из сессии Orca, если агент дал её id; компьютер — тот, что принял. */
 export type CardFrom = { name: string; shell: string | null; workspace: string | null; host: string; hostLabel: string; session: string | null }
@@ -429,6 +429,8 @@ export type Card = {
   run?: { suite: string; variant: string; better: number; same: number; worse: number; worseItems: { name: string; card: string | null; before: ImgRef | null; after: ImgRef | null }[] }
   stepInfo?: { order: number; engine: string; decision: string | null; lastRun: string | null; aliases?: string[]; full?: PassportFull | null }
   deferred?: { by: string; since: string; why: string }
+  /** Сводка (дополнение В): только плагин пишет такую карточку сам, агентам тип недоступен. */
+  digest?: import('./digest').DigestBody
   answer: CardAnswer | null
   /** Ждёт владельца: нужен ответ или глаза, а ответа на эту версию нет. */
   waiting: boolean

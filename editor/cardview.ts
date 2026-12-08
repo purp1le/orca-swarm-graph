@@ -4,6 +4,7 @@ import type { Card, ImgRef } from '../src/protocol'
 import { esc, fmtClock } from './format'
 import { locale, t, type StringKey } from '../src/i18n'
 import { shellIcon } from './icons'
+import { digestHtml } from './digest'
 
 /** Card type name in the interface language. */
 export function typeLabel(type: Card['type']): string {
@@ -36,6 +37,8 @@ export type CardOpts = {
   stepCount?: number
   /** A step taken from the passport file: no sender and time (the pipeline header names the file once). */
   bare?: boolean
+  /** Все карточки ленты: сводке — для живого состояния (дополнение В). */
+  all?: Card[]
 }
 
 function fromHtml(c: Card): string {
@@ -115,6 +118,7 @@ function bodyHtml(c: Card, o: CardOpts): string {
 }
 
 export function cardHtml(c: Card, o: CardOpts = {}): string {
+  if (c.type === 'digest') return digestHtml(c, o.all)
   const cls = `card t-${c.type}${c.waiting ? ' needs' : ''}${o.big ? ' big' : ''}${o.selected ? ' sel' : ''}${c.answer ? ' answered' : ''}`
   const kind = c.type === 'step' && c.stepInfo ? t('cv.stepN', { n: c.stepInfo.order }) : typeLabel(c.type)
   const tag = c.waiting ? `<span class="c-type attn">${esc(c.type === 'decision' ? t('panel.waitsAnswer') : t('cv.needsEyes'))} · ${esc(kind)}</span>` : `<span class="c-type">${esc(kind)}</span>`

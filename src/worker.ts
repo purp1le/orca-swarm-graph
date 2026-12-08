@@ -32,6 +32,7 @@ import type { BotCard, SubLimit } from './protocol'
 import './protocol'
 import { installStage3 } from './stage3'
 import { installShows, type AgentInfo } from './shows'
+import { installDigest } from './digest'
 import { agyDirs, nodeSqliteOpener, readAntigravity, type AgyCache, type OpenAgyDb } from './agy'
 import { accountsView, buildReport, isReport, localSources, type HostCollect } from './collect'
 import { parseSshHosts, planSync, realExec, runItem, undoItem, type Exec, type SyncJournalEntry } from './accsync'
@@ -1129,6 +1130,21 @@ export default function activate(orca: OrcaWorkerApi): void {
     },
     demo: () => (demo ? demoCards(pluginRoot()) : null)
   })
+
+  // Morning digest card (src/digest.ts): built from the plugin's own data; the model recap is a setting.
+  const digest = installDigest({
+    orca,
+    ensureSnapshot,
+    shows: { storeDir: () => shows!.storeDir(), load: () => shows!.load() },
+    collectorOnly: () => collectorOnly,
+    localLabel: () => hosts.get('local')!.label,
+    sessions: () => [
+      ...(historyOk ? sessions : []).map((s) => ({ host: 'local', id: s.sessionId, agent: s.agent, total: s.totalTokens, createdAt: s.createdAt })),
+      ...[...collected].flatMap(([h, c]) => (c.report?.sessions ?? []).map((s) => ({ host: h, id: s.sessionId, agent: s.agent, total: s.totalTokens, createdAt: s.createdAt })))
+    ],
+    course: { state: () => stage3?.summary(), pass: () => stage3!.pass(true) }
+  })
+  disposeHandlers.push(digest.dispose)
 
   // Local settings first, then the first background pass a little after start, so Orca's own start is not slowed.
   void seedLocalSettings()

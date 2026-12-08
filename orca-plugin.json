@@ -193,6 +193,27 @@
         "description": "Optional: JSON {project: path to a passport file}, e.g. {\"Acme\": \"/path/to/docs/pipeline-passport.md\"}. The file is only read: a Markdown table | # | Step | Engine | Decision | Run | (Russian headers work too). Empty — steps come only from “pipeline step” cards.",
         "type": "string",
         "default": ""
+      },
+      {
+        "key": "digestOn",
+        "title": "Digest: morning card",
+        "description": "Once a day the feed gets a “digest” card: workers, what waits for you, what broke, tokens and limits, newly deferred items. Built from the plugin’s own data, without a model and at no cost; no notifications or sounds.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "digestTime",
+        "title": "Digest: time",
+        "description": "Local time HH:MM. If Orca was closed at that time — on its first start that day. At most once a day.",
+        "type": "string",
+        "default": "09:00"
+      },
+      {
+        "key": "digestRetell",
+        "title": "Digest: model recap",
+        "description": "Off by default; costs tokens. Add the model’s “course” lines to the digest (the same mechanism as “Direction: model summary”). If the course is older than the previous digest, one model pass runs.",
+        "type": "boolean",
+        "default": false
       }
     ],
     "hooks": [

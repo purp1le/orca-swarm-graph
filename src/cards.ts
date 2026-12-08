@@ -36,14 +36,16 @@ export const LIMITS = {
 /** Картинка до 8 МБ: png, jpeg, webp, gif (по первым байтам файла). */
 export const IMAGE_MAX_BYTES = 8 * 1024 * 1024
 
-export const CARD_TYPES: CardType[] = ['decision', 'compare', 'run', 'step', 'deferred']
+/** What an agent may send. A digest is written only by the plugin itself. */
+export type AgentCardType = Exclude<CardType, 'digest'>
+export const CARD_TYPES: AgentCardType[] = ['decision', 'compare', 'run', 'step', 'deferred']
 /** Card type name in the interface language. */
 export function typeLabel(type: CardType): string {
   return t(`ctype.${type}` as StringKey)
 }
 
 const COMMON = ['type', 'id', 'project', 'title', 'session', 'from', 'reply', 'links', 'owner', 'step']
-const FIELDS: Record<CardType, string[]> = {
+const FIELDS: Record<AgentCardType, string[]> = {
   decision: ['question', 'options', 'recommended', 'loses'],
   compare: ['pairs', 'engine', 'checkedBy', 'note'],
   run: ['suite', 'variant', 'better', 'same', 'worse', 'worseItems'],
@@ -68,6 +70,7 @@ export type CardInput = {
   run?: { suite: string; variant: string; better: number; same: number; worse: number; worseItems: { name: string; card: string | null; before: string | null; after: string | null }[] }
   step_?: { order: number; engine: string; decision: string | null; lastRun: string | null }
   deferred?: { by: string; since: string; why: string }
+  digest?: import('./digest').DigestBody
 }
 
 export type CheckResult = { ok: true; card: CardInput } | { ok: false; errors: string[] }
@@ -83,7 +86,7 @@ export function checkCard(raw: unknown): CheckResult {
   const errors: string[] = []
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: [t('card.needObject')] }
   const o = raw as Record<string, unknown>
-  const type = o.type as CardType
+  const type = o.type as AgentCardType
   if (!CARD_TYPES.includes(type)) return { ok: false, errors: [t('card.badType', { types: CARD_TYPES.join(', '), now: JSON.stringify(o.type ?? null) })] }
   const allowed = new Set([...COMMON, ...FIELDS[type]])
   for (const k of Object.keys(o)) if (!allowed.has(k)) errors.push(t('card.unknownField', { key: k, type: typeLabel(type), fields: [...COMMON, ...FIELDS[type]].join(', ') }))
@@ -305,6 +308,7 @@ export function foldCards(records: StoreRecord[]): Card[] {
       run: c.run,
       stepInfo: c.step_,
       deferred: c.deferred,
+      digest: c.digest,
       answer,
       waiting: c.owner && !answer
     }
@@ -325,7 +329,7 @@ export function isDemoProject(project: string): boolean {
 
 /** Cards without the demo project if there is at least one real card; otherwise all. */
 export function withoutDemo(cards: Card[]): Card[] {
-  return cards.some((c) => !isDemoProject(c.project)) ? cards.filter((c) => !isDemoProject(c.project)) : cards
+  return cards.some((c) => !isDemoProject(c.project) && c.type !== 'digest') ? cards.filter((c) => !isDemoProject(c.project)) : cards
 }
 
 /** Сколько карточек ждут владельца (решения без ответа и карточки «нужны глаза»). Демо не считается, если есть настоящие. */

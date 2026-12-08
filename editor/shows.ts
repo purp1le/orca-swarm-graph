@@ -55,7 +55,7 @@ export function createShows(ctx: ShowsCtx) {
   const everything = (): Card[] => data?.cards ?? []
   /** Показать проект «Демо», когда есть настоящие карточки (по умолчанию скрыт). */
   let showDemo = false
-  const demoHidden = (): boolean => !showDemo && demoCount() > 0 && everything().some((c) => !isDemoProject(c.project))
+  const demoHidden = (): boolean => !showDemo && demoCount() > 0 && everything().some((c) => !isDemoProject(c.project) && c.type !== 'digest')
   const demoCount = (): number => everything().filter((c) => isDemoProject(c.project)).length
   /** Лента, стол и счёт «ждут тебя»: без демо, если есть настоящие карточки и переключатель выключен. */
   const all = (): Card[] => (demoHidden() ? everything().filter((c) => !isDemoProject(c.project)) : everything())
@@ -79,11 +79,11 @@ export function createShows(ctx: ShowsCtx) {
 
   function renderFeed(): string {
     const cards = all()
-    const projects = [...new Set(cards.map((c) => c.project))].sort((a, b) => a.localeCompare(b))
+    const projects = [...new Set(cards.filter((c) => c.type !== 'digest').map((c) => c.project))].sort((a, b) => a.localeCompare(b))
     const base = cards.filter((c) => !filter.project || c.project === filter.project)
     const rowA = [
       projects.length > 1 ? chip(t('sh.allProjects'), !filter.project, 'data-f-project=""') + projects.map((p) => chip(p, filter.project === p, `data-f-project="${esc(p)}"`)).join('') : '',
-      demoCount() && everything().some((c) => !isDemoProject(c.project))
+      demoCount() && everything().some((c) => !isDemoProject(c.project) && c.type !== 'digest')
         ? chip(t('demo.show'), showDemo, `data-f-demo="1" title="${esc(t('sh.demoHidden'))}"`, demoCount())
         : '',
       filter.session ? `<button class="sh-chip on who" data-f-who="1" title="${esc(t('sh.clearWho'))}">${esc(t('sh.from', { who: filter.who ?? t('agent') }))}<span aria-hidden="true">×</span></button>` : ''
@@ -94,7 +94,7 @@ export function createShows(ctx: ShowsCtx) {
       TYPES.map((ty) => chip(typeLabel(ty), filter.type === ty, `data-f-type="${ty}"`, base.filter((c) => c.type === ty).length)).join('')
     const list = feedCards()
     const body = list.length
-      ? list.map((c) => cardHtml(c, { stepDecision: c.type === 'step' ? stepDec(c) : undefined })).join('')
+      ? list.map((c) => cardHtml(c, { stepDecision: c.type === 'step' ? stepDec(c) : undefined, all: everything() })).join('')
       : `<p class="sh-empty">${esc(cards.length ? t('sh.noMatch') : t('sh.noneYet', { inbox: data?.inbox ?? '' }))}</p>`
     const notes = data?.notes.length ? `<p class="sh-note">${data.notes.map(esc).join('<br>')}</p>` : ''
     return `<div class="sh-feed"><div class="sh-filters">${rowA ? `<div class="sh-row">${rowA}</div>` : ''}<div class="sh-row">${rowB}</div></div>${notes}<div class="sh-list">${body}</div></div>`
