@@ -506,9 +506,8 @@ button.kpi:hover span { color: var(--sg-fg); }
   .brand { display: none; }
   .bar, .kpis { gap: 24px; }
 }
-@media (max-width: 1560px) {
-  .navb span { display: none; }
-}
+/* The bar does not fit (language, addon buttons): section buttons keep only their icons. */
+.bar.tight .navb span { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .node, .node.s-working .mark, .pop.show { animation: none !important; transition: none !important; }
 }

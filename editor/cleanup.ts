@@ -9,7 +9,8 @@ import { shellIcon } from './icons'
 export const CLEANUP_ICON = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2 7.5 7.5M5 8l5 2.5-1.5 3.5H3z M6 14l1-2.5"/></svg>`
 
 const SHELL_NAME: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }
-const KEEP_GROUPS: CleanupKeep[] = ['live', 'dirty', 'unknown', 'orca', 'pinned', 'main', 'folder', 'recent']
+// Same order as KEEP_ORDER in src/cleanup.ts; a reason missing here still shows, at the end.
+const KEEP_GROUPS: CleanupKeep[] = ['live', 'terminal', 'dirty', 'unknown', 'orca', 'pinned', 'main', 'folder', 'recent']
 /** Повторная проверка при открытии раздела — не чаще. */
 const STALE_MS = 60_000
 
@@ -111,7 +112,8 @@ export function createCleanup(d: Deps) {
   function keepHtml(): string {
     const all = (view?.hosts ?? []).flatMap((h) => h.rows.filter((r) => r.keep).map((row) => ({ h, row })))
     if (!all.length) return ''
-    const groups = KEEP_GROUPS.map((g) => ({ g, rows: all.filter((x) => x.row.keep === g) })).filter((x) => x.rows.length)
+    const order = [...KEEP_GROUPS, ...new Set(all.map((x) => x.row.keep as CleanupKeep).filter((k) => !KEEP_GROUPS.includes(k)))]
+    const groups = order.map((g) => ({ g, rows: all.filter((x) => x.row.keep === g) })).filter((x) => x.rows.length)
     const line = (x: { h: CleanupHost; row: CleanupRow }) => {
       const extra = [x.row.project, multiHost() ? x.h.hostLabel : '', x.row.keep === 'dirty' && x.row.detail ? T.dirtyFiles(Number(x.row.detail)) : x.row.keep === 'unknown' ? (x.row.detail === MISSING ? T.noFolder : (x.row.detail ?? '')) : ''].filter(Boolean)
       return `<li title="${esc(x.row.branch ?? '')}"><b>${esc(x.row.name)}</b> <span>· ${esc(extra.join(' · '))}</span></li>`

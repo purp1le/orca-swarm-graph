@@ -210,6 +210,11 @@ function accountsRaw(now: number, server: boolean) {
   }
 }
 
+/** The raw demo worktrees and sessions (for the addon screenshots in scripts/demo-data.ts). */
+export function demoRaw(now: number): { worktrees: { local: RawWorktree[]; remote: RawWorktree[] }; sessions: { local: RawSession[]; remote: RawSession[] } } {
+  return { worktrees: worktrees(now), sessions: sessions(now) }
+}
+
 /** A demo snapshot built by the same code as the real one. */
 export function demoSnapshot(now: number): Snapshot {
   const wt = worktrees(now)

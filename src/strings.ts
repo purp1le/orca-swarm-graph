@@ -797,7 +797,7 @@ const ADDON_B = E({
   'ab.loop': { en: 'going in circles: the same thing {n|# time|# times}{what}', ru: 'ходит по кругу: одно и то же {n|# раз|# раза|# раз}{what}' },
   'ab.errors': { en: 'going in circles: {n|# error|# errors} in a row{what}', ru: 'ходит по кругу: {n|# ошибка|# ошибки|# ошибок} подряд{what}' },
   'ab.compact': { en: 'compacted its context {n|# time|# times}', ru: 'сжимал контекст {n|# раз|# раза|# раз}' },
-  'ab.permission': { en: 'stuck on a permission request for {m}', ru: 'висит на запросе разрешения {m}' },
+  'ab.permission': { en: 'waiting on a permission request for {m}', ru: 'висит на запросе разрешения {m}' },
   'ab.min': { en: '{m} min', ru: '{m} мин' },
   'ab.h': { en: '{h} h', ru: '{h} ч' },
   'ab.hmin': { en: '{h} h {m} min', ru: '{h} ч {m} мин' },

@@ -4,6 +4,7 @@
 import type { SwarmNode } from '../src/protocol'
 import type { TaskView } from '../src/taskview'
 import { stuckText, tb } from '../src/addonb-strings'
+import { locale } from '../src/i18n'
 import { esc } from './format'
 import { md } from './reader'
 
@@ -64,7 +65,7 @@ export function foldText(text: string, key: string, limit: number, open: Set<str
 
 function fmtWhen(at: number | null): string {
   if (!at) return ''
-  return new Date(at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return new Date(at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
 /** Содержимое вкладки «Задание» или «Отчёт». */

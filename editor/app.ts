@@ -1216,6 +1216,15 @@ export function startApp(): void {
   }).observe(stage)
   apply()
 
+  // Section buttons lose their labels only when the top bar does not fit (measured, not a fixed width).
+  const bar = $('bar')
+  const fitBar = (): void => {
+    bar.classList.remove('tight')
+    if (bar.scrollWidth > bar.clientWidth + 1) bar.classList.add('tight')
+  }
+  new ResizeObserver(fitBar).observe(bar)
+  new MutationObserver(fitBar).observe(bar, { childList: true, subtree: true, characterData: true })
+
   // Limit forecast and the cost of a result (editor/limitcost.ts).
   installLimitCost({
     app,

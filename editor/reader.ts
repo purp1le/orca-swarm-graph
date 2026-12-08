@@ -1,7 +1,7 @@
 // Переписка сессии на холсте: только чтение через `orca agent read`. Агенту ничего не отправляется.
 import type { SessionEntry, SessionHit, SessionView, SwarmNode } from '../src/protocol'
 import { esc, fmtClock } from './format'
-import { t } from '../src/i18n'
+import { locale, t } from '../src/i18n'
 import { shellIcon } from './icons'
 
 const LONG = 2400
@@ -269,5 +269,5 @@ export function createReader(d: ReaderDeps) {
 function fmtDate(at: number): string {
   const d = new Date(at)
   const today = new Date()
-  return d.toDateString() === today.toDateString() ? fmtClock(at) : d.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return d.toDateString() === today.toDateString() ? fmtClock(at) : d.toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }

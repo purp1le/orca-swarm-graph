@@ -1,4 +1,4 @@
-// Дополнение Б: детектор застрявших и «Задание»/«Отчёт». Всё на демо-данных (src/addonb-demo.ts).
+// Stuck agents and the Task/Report tabs. All on demo data (src/addonb-demo.ts).
 import { assert, mockHost, mount, mountWorker, test } from 'orca/testing'
 import * as panel from './panel'
 import { readFileSync } from 'node:fs'
