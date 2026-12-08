@@ -3,6 +3,7 @@
 // плюс короткий текст. Пометки хранит воркер; «Отправить агенту» — письмом по адресу ответа карточки.
 // Подключение — одна строка в main.ts: installMarks({ root, toast }). Вид ленты не меняется: число пометок
 // дописывается в шапку карточки после каждой её отрисовки.
+import { stageWheel, zoomView } from './wheel'
 import { bbox, mailFor, type Mark, type MarkCard, type MarkShape, type MarkSide, type MarksView } from '../src/marks'
 import { defaultLang, mt, type Lang, type MarksKey } from '../src/marksdict'
 import { fmtWhen } from './cardview'
@@ -243,10 +244,10 @@ export function installMarks(ctx: MarksCtx) {
       layout()
     }
     function zoomAt(factor: number, cx: number, cy: number): void {
-      const nk = Math.min(32, Math.max(0.02, k * factor))
-      tx = cx - (cx - tx) * (nk / k)
-      ty = cy - (cy - ty) * (nk / k)
-      k = nk
+      const v = zoomView({ x: tx, y: ty, k }, factor, cx, cy, 0.02, 32)
+      tx = v.x
+      ty = v.y
+      k = v.k
       layout()
     }
 
@@ -523,9 +524,9 @@ export function installMarks(ctx: MarksCtx) {
     stage.addEventListener(
       'wheel',
       (e) => {
-        e.preventDefault()
+        // Only zoom, toward the cursor; the marks list beside the image scrolls on its own.
         const [sx, sy] = local(e)
-        zoomAt(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), sx, sy)
+        stageWheel(e, false, (f) => zoomAt(f, sx, sy))
       },
       { passive: false }
     )

@@ -1,4 +1,5 @@
 // Swarm Graph canvas: the whole swarm in an editor tab. All data comes from the plugin's worker.
+import { insideScrollable, stageWheel, zoomView } from './wheel'
 import type { AccountCell, AccountsView, Direction, GroupConfig, RenameState, ShellId, Snapshot, SummaryState, SwarmNode } from '../src/protocol'
 import { CSS } from './styles'
 import { shellIcon } from './icons'
@@ -848,11 +849,7 @@ export function startApp(): void {
 
   function zoomAt(factor: number, cx: number, cy: number): void {
     userMoved = true
-    const k = Math.min(2, Math.max(0.15, view.k * factor))
-    const f = k / view.k
-    view.x = cx - (cx - view.x) * f
-    view.y = cy - (cy - view.y) * f
-    view.k = k
+    Object.assign(view, zoomView(view, factor, cx, cy, 0.15, 2))
     apply()
   }
 
@@ -931,24 +928,12 @@ export function startApp(): void {
     }
     hidePop(true)
   })
+  // Wheel over the canvas: only zoom, toward the cursor (editor/wheel.ts). Panels inside keep their own scrolling.
   stage.addEventListener(
     'wheel',
     (e) => {
-      // Внутри плавающих панелей колесо прокручивает панель, а не холст.
-      if ((e.target as HTMLElement).closest('#pop, #reader')) return
-      e.preventDefault()
       const rect = stage.getBoundingClientRect()
-      if (e.ctrlKey || e.metaKey) {
-        zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - rect.left, e.clientY - rect.top)
-      } else if (e.deltaMode === 1 || (Math.abs(e.deltaY) >= 60 && e.deltaX === 0 && !e.shiftKey)) {
-        // Колесо мыши: зум; тачпад (мелкие шаги): панорама.
-        zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - rect.left, e.clientY - rect.top)
-      } else {
-        userMoved = true
-        view.x -= e.shiftKey ? e.deltaY : e.deltaX
-        view.y -= e.shiftKey ? 0 : e.deltaY
-        apply()
-      }
+      stageWheel(e, insideScrollable(e.target as Element, stage), (f) => zoomAt(f, e.clientX - rect.left, e.clientY - rect.top))
     },
     { passive: false }
   )

@@ -268,7 +268,6 @@ const WORKER = E({
   'w.revertFailed': { en: 'Not reverted: {message}', ru: 'Не вернулось: {message}' },
   'w.reverted': { en: 'Restored “{name}”', ru: 'Вернул «{name}»' },
   'w.bar': { en: 'Swarm Graph', ru: 'Swarm Graph' },
-  'w.barWaiting': { en: 'Swarm Graph · {n} waiting', ru: 'Swarm Graph · ждут {n}' },
   'w.barTip': { en: 'Open the Swarm Graph canvas (working: {working}', ru: 'Открыть холст Swarm Graph (в работе {working}' },
   'w.barTipWaiting': { en: ', waiting for you: {waiting}', ru: ', ждут тебя {waiting}' },
   'w.barTipCards': { en: ', cards among them: {n}', ru: ', из них карточек {n}' },
@@ -287,7 +286,9 @@ const WORKER = E({
   'w.canvasOutside': { en: 'The canvas file {file} is not inside any Orca workspace on this computer. Clear the setting “Canvas file” or point it inside an open workspace.', ru: 'Файл холста {file} не лежит ни в одном пространстве Orca на этом компьютере. Очистите настройку «Canvas file» или укажите путь внутри открытого пространства.' },
   'w.noLocalWorkspace': { en: 'Orca has no workspace on this computer yet — add a project in Orca, then open Swarm Graph again.', ru: 'В Orca на этом компьютере ещё нет пространств — добавьте проект в Orca и откройте Swarm Graph снова.' },
   'w.canvasCreateFailed': { en: 'Could not create the canvas file {file}: {message}', ru: 'Не удалось создать файл холста {file}: {message}' },
-  'w.canvasOpened': { en: 'Swarm Graph opened', ru: 'Swarm Graph открыт' }
+  'w.canvasOpened': { en: 'Swarm Graph opened', ru: 'Swarm Graph открыт' },
+  'w.openWsFailed': { en: 'Could not show the workspace “{workspace}” that holds the canvas: {message}', ru: 'Не удалось показать пространство «{workspace}», где лежит холст: {message}' },
+  'w.notShown': { en: 'The canvas tab opened in “{workspace}”, but Orca still shows something else. Open that workspace in the sidebar.', ru: 'Вкладка холста открыта в «{workspace}», но Orca показывает другое. Откройте это пространство в боковой панели.' }
 })
 
 const PANEL = E({

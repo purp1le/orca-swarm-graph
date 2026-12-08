@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "swarm-graph",
   "name": "Swarm Graph",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "One canvas for a swarm of agents: who works on what on every computer, who waits for you, and where the work is heading. Cards from agents, a decision desk and a live pipeline passport.",
   "author": {
     "name": "purp1le"

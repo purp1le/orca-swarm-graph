@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1 — 2026-12-08
+
+- Opening the canvas always ends with it on screen. Every way in (status bar, right panel, palette, Mod+Shift+G, on
+  start) first shows the canvas's workspace, then brings its tab forward; before, from a bot chat or another workspace
+  the tab opened out of sight and nothing seemed to happen. If Orca still shows something else, or the canvas cannot be
+  opened, a notification says why. Every opening and every failure is a line in the plugin log.
+- The status bar item reads as a button: icon and "Swarm Graph"; orange with a bell when someone waits for you, the
+  numbers in its tooltip.
+- Mouse wheel over the canvas and over the marks viewer only zooms, toward the cursor (before, small wheel steps also
+  moved the canvas). Moving is by dragging. Lists keep scrolling, and a list at its end does not zoom the canvas.
+
 ## 0.3.0 — 2026-12-08
 
 Five addons, on the shared strings and the *Language* setting. Details: [docs/addons.md](docs/addons.md).

@@ -109,21 +109,74 @@ test('холст не открывается без единого простр�
   await worker.deactivate()
 })
 
-test('холст открывается во вкладке пространства по пути относительно него', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'swarm-graph-'))
-  const h = mockHost({
-    settings: { language: 'ru', planPath: '/nonexistent/plan/', refreshSeconds: 20, localName: 'ноутбук', canvasFile: join(dir, 'sub', 'SWARM GRAPH.swarm'), orcaCli: '' },
+/** A worker whose Orca shows `shown` until `workspace.open` names another workspace (or never moves, with `stuck`). */
+function openHost(dir: string, shown: string | null, opts: { stuck?: boolean; canvasFile?: string } = {}) {
+  let current = shown
+  return mockHost({
+    settings: { language: 'ru', planPath: '/nonexistent/plan/', refreshSeconds: 20, localName: 'ноутбук', canvasFile: opts.canvasFile ?? join(dir, 'sub', 'SWARM GRAPH.swarm'), orcaCli: '' },
     results: {
-      'workspace.list': { workspaces: [{ id: 'ws1', kind: 'folder', name: 'swarm', path: dir, branch: null, hostId: 'local' }], truncated: false },
+      'workspace.list': { workspaces: [{ id: 'ws1', kind: 'folder', name: 'swarm', path: dir, branch: null, hostId: 'local' }, { id: 'bot', kind: 'folder', name: 'Planner', path: join(dir, '..', 'bot'), branch: null, hostId: 'local' }], truncated: false },
+      'workspace.readContext': () => (current ? { workspaceId: current, branch: '', displayName: current, terminals: [] } : null),
+      'workspace.open': ({ workspaceId }: { workspaceId: string }) => {
+        if (!opts.stuck) current = workspaceId
+        return { opened: true }
+      },
       'editor.open': { opened: true },
+      'notifications.show': { delivered: true },
       'statusBar.update': { ok: true }
     }
   })
+}
+
+test('холст открывается во вкладке пространства по пути относительно него', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'swarm-graph-'))
   mkdirSync(join(dir, 'sub'))
-  const worker = await mountWorker(main, { host: h })
+  const worker = await mountWorker(main, { host: openHost(dir, 'ws1') })
   const r = await worker.request('swarm.openCanvas', {})
   assert.equal(r.ok, true, r.message)
   assert.deepEqual(worker.host.callsOf('editor.open'), [{ workspaceId: 'ws1', path: 'sub/SWARM GRAPH.swarm' }])
+  // Shown even when it already is focused: that also leaves Settings.
+  assert.deepEqual(worker.host.callsOf('workspace.open'), [{ workspaceId: 'ws1' }])
+  assert.ok(worker.logs.some((l) => /open canvas \(panel\): opened in workspace “swarm”/.test(l)), worker.logs.join('\n'))
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('из чата бота холст открывается в своём пространстве и Orca переходит туда', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'swarm-graph-'))
+  mkdirSync(join(dir, 'sub'))
+  const worker = await mountWorker(main, { host: openHost(dir, 'bot') })
+  const r = await worker.request('swarm.openCanvas', {})
+  assert.equal(r.ok, true, r.message)
+  const order = worker.host.calls.map((c) => c.method).filter((m) => m === 'workspace.open' || m === 'editor.open')
+  assert.deepEqual(order, ['workspace.open', 'editor.open'])
+  assert.ok(worker.logs.some((l) => /opened in workspace “swarm” \(was showing another workspace\)/.test(l)), worker.logs.join('\n'))
+  assert.equal(worker.host.callsOf('notifications.show').length, 0)
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('если Orca так и не показала холст — сообщение владельцу и строка в журнале', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'swarm-graph-'))
+  mkdirSync(join(dir, 'sub'))
+  const worker = await mountWorker(main, { host: openHost(dir, 'bot', { stuck: true }) })
+  const r = await worker.request('swarm.openCanvas', {})
+  assert.equal(r.ok, false)
+  assert.match(r.message, /Orca показывает другое/)
+  assert.equal(worker.host.callsOf('notifications.show').length, 1)
+  assert.ok(worker.logs.some((l) => /open canvas \(panel\): failed: /.test(l)))
+  await worker.deactivate()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('файл холста вне пространств: не молчит', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'swarm-graph-'))
+  const worker = await mountWorker(main, { host: openHost(dir, 'ws1', { canvasFile: '/nowhere/x.swarm' }) })
+  const r = await worker.request('swarm.openCanvas', {})
+  assert.equal(r.ok, false)
+  assert.deepEqual(worker.host.callsOf('notifications.show'), [{ title: 'Swarm Graph', body: r.message }])
+  assert.ok(worker.logs.some((l) => l.includes('failed') && l.includes('/nowhere/x.swarm')))
+  assert.equal(worker.host.callsOf('editor.open').length, 0)
   await worker.deactivate()
   rmSync(dir, { recursive: true, force: true })
 })

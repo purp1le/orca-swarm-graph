@@ -788,13 +788,15 @@ export default function activate(orca: OrcaWorkerApi): void {
     // «Ждут тебя» — и сессии, и карточки, где нужен ответ или глаза владельца.
     const cardsWaiting = shows?.waiting() ?? 0
     const waiting = s.counts.waiting + cardsWaiting
-    const text = waiting > 0 ? t('w.barWaiting', { n: waiting }) : t('w.bar')
+    // A button, not a counter: always the icon and the name; someone waiting turns it orange with a bell,
+    // the numbers are in the tooltip.
     try {
       await orca.host.call('statusBar.update', {
         id: 'swarm',
-        text,
-        tone: waiting > 0 ? 'warning' : working > 0 ? 'accent' : 'neutral',
-        tooltip: `${t('w.barTip', { working })}${waiting ? t('w.barTipWaiting', { waiting }) : ''}${cardsWaiting ? t('w.barTipCards', { n: cardsWaiting }) : ''}`
+        text: t('w.bar'),
+        icon: waiting > 0 ? 'bell' : 'activity',
+        tone: waiting > 0 ? 'warning' : 'neutral',
+        tooltip: `${t('w.barTip', { working })}${waiting ? t('w.barTipWaiting', { waiting }) : ''}${cardsWaiting ? t('w.barTipCards', { n: cardsWaiting }) : ''})`
       })
     } catch {
       // Строки состояния может не быть (тесты, браузерный клиент).
@@ -888,8 +890,9 @@ export default function activate(orca: OrcaWorkerApi): void {
   })
 
   orca.panels.handle('swarm.open', async ({ nodeId }) => (demo ? { ok: false, message: t('w.demoOpen') } : openNode(nodeId)))
-  orca.panels.handle('swarm.openCanvas', async () => openCanvas())
-  orca.commands.register('swarm-graph.open', async () => (await openCanvas()).message)
+  orca.panels.handle('swarm.openCanvas', async () => openCanvas('panel'))
+  // The status bar item, the palette and Mod+Shift+G all run this command.
+  orca.commands.register('swarm-graph.open', async () => (await openCanvas('command')).message)
   orca.commands.register('swarm-graph.refresh', async () => {
     await kick('all', true)
     const c = snapshot?.counts
@@ -938,6 +941,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   }
 
+  type OpenVia = 'panel' | 'command' | 'start' | 'read'
   type LocalWorkspace = { id: string; path: string; name: string; branch: string | null }
 
   async function localWorkspaces(): Promise<LocalWorkspace[]> {
@@ -1009,28 +1013,66 @@ export default function activate(orca: OrcaWorkerApi): void {
     return { file: join(dir, CANVAS_FILE), ws }
   }
 
-  async function openCanvas(): Promise<OpenResult> {
+  /** Which local workspace Orca shows now; undefined when it cannot say (no window, older host). */
+  async function shownWorkspace(): Promise<string | null | undefined> {
+    try {
+      const ctx = await orca.host.call('workspace.readContext', {})
+      return ctx?.workspaceId ?? null
+    } catch {
+      return undefined
+    }
+  }
+
+  /**
+   * Open the canvas and make sure it is on screen. `editor.open` alone opens the tab inside the canvas's workspace but
+   * leaves the view where it was (a bot chat, another workspace, Settings), which looked like "nothing happened". So
+   * the workspace holding the file is shown first, then the tab is opened (an open tab is just brought forward), then
+   * Orca is asked what it shows. Every attempt is one log line; a failure is also a desktop notification.
+   */
+  async function openCanvas(via: OpenVia = 'panel'): Promise<OpenResult> {
+    const fail = (message: string): OpenResult => {
+      orca.log(`open canvas (${via}): failed: ${message}`)
+      void orca.host.call('notifications.show', { title: 'Swarm Graph', body: message }).catch(() => undefined)
+      return { ok: false, message }
+    }
     let target: Awaited<ReturnType<typeof canvasTarget>>
     try {
       target = await canvasTarget()
     } catch (e) {
-      return { ok: false, message: t('w.openFailed', { message: shortError(e) }) }
+      return fail(t('w.openFailed', { message: shortError(e) }))
     }
-    if ('error' in target) return { ok: false, message: target.error }
+    if ('error' in target) return fail(target.error)
     const { file, ws } = target
     try {
       if (!existsSync(file)) writeFileSync(file, '{"swarmGraph":1}\n', { flag: 'wx' })
     } catch (e) {
-      return { ok: false, message: t('w.canvasCreateFailed', { file, message: shortError(e) }) }
+      return fail(t('w.canvasCreateFailed', { file, message: shortError(e) }))
+    }
+    const before = await shownWorkspace()
+    let switched = ''
+    try {
+      // Always, even when it is the focused one: this also leaves a bot chat, another workspace or Settings.
+      await orca.host.call('workspace.open', { workspaceId: ws.id })
+      if (before !== ws.id) switched = ` (was showing ${before === undefined ? 'unknown' : before === null ? 'no workspace' : 'another workspace'})`
+    } catch (e) {
+      return fail(t('w.openWsFailed', { workspace: ws.name, message: shortError(e) }))
     }
     try {
       // editor.open takes a path relative to the workspace.
       await orca.host.call('editor.open', { workspaceId: ws.id, path: relative(ws.path, file).replace(/\\/g, '/') })
-      await orca.storage.set(CANVAS_KEY, file).catch(() => undefined)
-      return { ok: true, message: t('w.canvasOpened') }
     } catch (e) {
-      return { ok: false, message: t('w.openFailed', { message: shortError(e) }) }
+      return fail(t('w.openFailed', { message: shortError(e) }))
     }
+    await orca.storage.set(CANVAS_KEY, file).catch(() => undefined)
+    // The window may take a moment to switch.
+    let after = await shownWorkspace()
+    for (let i = 0; i < 5 && after !== undefined && after !== ws.id; i++) {
+      await new Promise((r) => setTimeout(r, 200))
+      after = await shownWorkspace()
+    }
+    if (after !== undefined && after !== ws.id) return fail(t('w.notShown', { workspace: ws.name }))
+    orca.log(`open canvas (${via}): opened in workspace “${ws.name}”${switched}`)
+    return { ok: true, message: t('w.canvasOpened') }
   }
 
   /** Setting “Open the canvas when Orca starts”: once per Orca process, a few seconds after start. */
@@ -1041,8 +1083,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const seen = await orca.storage.get(OPENED_KEY).catch(() => null)
     if (seen === marker) return
     await orca.storage.set(OPENED_KEY, marker).catch(() => undefined)
-    const r = await openCanvas()
-    if (!r.ok) orca.log(`open on start: ${r.message}`)
+    await openCanvas('start')
   }
 
   /** Owner's untracked `swarm.local.json`: its `settings` are written into Orca settings once per file version. */
@@ -1092,7 +1133,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     snapshot: () => snapshot,
     ensureSnapshot,
     rebuild: () => rebuild(Date.now()),
-    openCanvas,
+    openCanvas: () => openCanvas('read'),
     watching: () => Date.now() - lastWatch < TIMING.watchTtlMs,
     pluginRoot,
     localLabel: () => hosts.get('local')!.label,

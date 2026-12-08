@@ -27,7 +27,7 @@ orca plugin install purp1le/orca-swarm-graph
 ```
 
 Orca shows what the plugin asks for (see [Security](#security)) and prints the exact command to approve it:
-`orca plugin install purp1le/orca-swarm-graph --approve <fingerprint>`. A specific version: `purp1le/orca-swarm-graph@v0.3.0`.
+`orca plugin install purp1le/orca-swarm-graph --approve <fingerprint>`. A specific version: `purp1le/orca-swarm-graph@v0.3.1`.
 Installed from GitHub, the plugin key is `purp1le.swarm-graph`.
 
 From a folder (a clone, or to hack on it):
@@ -40,9 +40,9 @@ orca plugin dev load .        # development load: reloads on every file change; 
 
 ## How to open
 
-1. **Status bar** at the bottom of Orca: click **Swarm Graph** (it also shows how many agents wait for you).
+1. **Status bar** at the bottom of Orca: click the **Swarm Graph** button (it turns orange with a bell when someone waits for you; the numbers are in its tooltip).
 
-   <img src="docs/img/open-statusbar.png" alt="Swarm Graph in the status bar" width="156">
+   <img src="docs/img/open-statusbar.png" alt="Swarm Graph in the status bar" width="111">
 2. **Right panel**: pick **Swarm Graph** among the panels and press **Open Swarm Graph**. The panel itself is a short list
    of what is running and who waits for you.
 
@@ -50,9 +50,13 @@ orca plugin dev load .        # development load: reloads on every file change; 
 3. **Command palette**: *Swarm Graph: open the canvas*, or **Mod+Shift+G** (Ctrl+Shift+G / ⌘⇧G).
 4. **By itself**: once per Orca start (setting *Open the canvas when Orca starts*, on by default).
 
-The canvas is a file, `<focused workspace>/.swarm-graph/Swarm Graph.swarm`; the folder carries its own `.gitignore`, so
-nothing lands in your repository. The *Canvas file* setting puts it elsewhere. Nothing running yet? The empty canvas
-offers **Show demo**.
+The canvas is a file, `<focused workspace>/.swarm-graph/Swarm Graph.swarm`, created the first time; the folder carries
+its own `.gitignore`, so nothing lands in your repository. After that it always opens in that same place: every way in
+switches Orca to the canvas's workspace and brings its tab forward, from a bot chat or Settings too. If it cannot, you
+get a short message with the reason, and the plugin log (`orca plugin logs`) has a line for every opening. The
+*Canvas file* setting puts it elsewhere. Nothing running yet? The empty canvas offers **Show demo**.
+
+On the canvas the mouse wheel zooms toward the cursor; drag to move.
 
 ## Features
 

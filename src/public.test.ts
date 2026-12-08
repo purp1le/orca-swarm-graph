@@ -28,12 +28,19 @@ async function until(check: () => boolean, ms = 6000): Promise<void> {
 }
 
 function host(settings: Record<string, unknown> = {}, extra: Record<string, unknown> = {}, storage: Record<string, unknown> = {}) {
+  // Like Orca's window: `workspace.open` changes what `workspace.readContext` answers.
+  let shown: string | null = null
   return mockHost({
     storage: storage as never,
     settings: { planPath: '', refreshSeconds: 20, localName: '', canvasFile: '', orcaCli: '', openOnStart: false, ...settings },
     results: {
       'workspace.list': { workspaces: [], truncated: false },
-      'workspace.readContext': null,
+      'workspace.readContext': () => (shown ? { workspaceId: shown, branch: '', displayName: shown, terminals: [] } : null),
+      'workspace.open': ({ workspaceId }: { workspaceId: string }) => {
+        shown = workspaceId
+        return { opened: true }
+      },
+      'notifications.show': { delivered: true },
       'statusBar.update': { ok: true },
       'editor.open': { opened: true },
       'agent.listSessions': { sessions: [], truncated: false },
@@ -115,7 +122,8 @@ test('canvas: without a setting it lands in <focused workspace>/.swarm-graph/, i
     { language: 'en' },
     {
       'workspace.list': { workspaces: [{ id: 'w0', kind: 'folder', name: 'first', path: other, branch: null, hostId: 'local' }, { id: 'w1', kind: 'folder', name: 'focused', path: ws, branch: 'main', hostId: 'local' }], truncated: false },
-      'workspace.readContext': { workspaceId: 'w1', branch: 'main', displayName: 'focused', terminals: [] }
+      'workspace.readContext': { workspaceId: 'w1', branch: 'main', displayName: 'focused', terminals: [] },
+      'workspace.open': { opened: true }
     }
   )
   const w = await mountWorker(main, { host: h })

@@ -32,7 +32,9 @@ html.light { color-scheme: light; }
 *::-webkit-scrollbar { width: 10px; height: 10px; }
 *::-webkit-scrollbar-thumb { background: var(--sg-border); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
 *::-webkit-scrollbar-track { background: transparent; }
-html, body { margin: 0; height: 100%; background: var(--sg-bg); color: var(--sg-fg); font-family: var(--sg-font); font-size: 14px; line-height: 1.4; -webkit-font-smoothing: antialiased; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sg-bg); color: var(--sg-fg); font-family: var(--sg-font); font-size: 14px; line-height: 1.4; -webkit-font-smoothing: antialiased; }
+/* Panels over the canvas keep the wheel at their end; the canvas also ignores wheels over them (editor/wheel.ts). */
+.pop, .rd-b, .pop .tb-body, .reader .tb-rbody { overscroll-behavior: contain; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--sg-ring); outline-offset: 2px; }
 /* ---------- Обрамление ----------
