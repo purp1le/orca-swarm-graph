@@ -5,6 +5,7 @@ import { parseLimits } from './sources'
 import { demoSnapshot } from './demo'
 import { setLang } from './i18n'
 import { FIXTURE_GROUPS, ACCOUNTS, BOT_CARDS, LOCAL_DISPATCHES, LOCAL_WORKTREES, REMOTE_DISPATCHES, REMOTE_WORKTREES, T0 } from './fixtures'
+import { demoSnapshot as stuckDemo } from './addonb-demo'
 
 const swarm = buildSnapshot({
   now: T0,
@@ -36,5 +37,7 @@ export default defineCheck({
   swarm: { requests: { 'swarm.snapshot': () => swarm } },
   quiet: { requests: { 'swarm.snapshot': () => empty } },
   demo: { requests: { 'swarm.snapshot': demoEn } },
-  'first-run': { requests: { 'swarm.snapshot': firstRun } }
+  'first-run': { requests: { 'swarm.snapshot': firstRun } },
+  // Stuck agents on demo data: the filter and the reasons in one line.
+  stuck: { requests: { 'swarm.snapshot': () => stuckDemo() } }
 })

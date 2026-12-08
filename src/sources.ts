@@ -22,6 +22,8 @@ const READ_ONLY = new Set([
   'orchestration worker-list',
   'orchestration run-show',
   'orchestration inbox',
+  // The worker's task text and its final report (`task-list --run <run> --full`).
+  'orchestration task-list',
   'terminal list',
   // Только ради процентов лимитов подписок (`rateLimits`) и списка аккаунтов для смены подписки; почты не берутся.
   'account list',

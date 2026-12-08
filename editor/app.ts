@@ -10,6 +10,7 @@ import { createShows, type ShowsView } from './shows'
 import { wireDigestCanvas } from './digest'
 import { installLimitCost } from './limitcost'
 import { installMarks } from './marks'
+import { installAddonBEditor } from './addonb'
 import { t } from '../src/i18n'
 import { esc, fmtClock, fmtDuration, fmtTokens, limitLine, limitWorst, stateLabel, statusLabel } from './format'
 
@@ -171,6 +172,8 @@ export function startApp(): void {
     openInOrca: (id) => void openNode(id),
     onClose: () => undefined
   })
+  // Stuck mark, «Task» and «Report» in the node bubble and the conversation window (editor/addonb.ts).
+  installAddonBEditor({ stage, layer, pop, legend: $('legend'), readerRoot: $('reader'), reader, node: (id) => snap?.nodes.find((n) => n.id === id) })
   function openReader(id: string): void {
     hidePop(true)
     reader.open(id)

@@ -790,4 +790,45 @@ const MARKS = E({
   'mk.stale': { en: 'Older marks on previous images of this card: {n}', ru: 'Старые пометки на прежних картинках карточки: {n}' }
 })
 
-export const STRINGS = { ...COMMON, ...PLAN, ...MODEL, ...ACC, ...SYNC, ...SWITCH, ...SUMMARY, ...STAGE3, ...CARDS, ...SHOWS, ...WORKER, ...PANEL, ...UI_CANVAS, ...UI_FORMAT, ...UI_PANES, ...UI_CARDS, ...UI_SHOWS, ...DIGEST, ...LIMITCOST, ...MARKS }
+const ADDON_B = E({
+  'ab.stuck': { en: 'stuck', ru: 'застрял' },
+  'ab.stuckLegend': { en: 'stuck (reason in the tooltip)', ru: 'застрял (причина — в подсказке)' },
+  'ab.idle': { en: 'no activity for {m}', ru: 'нет активности {m}' },
+  'ab.loop': { en: 'going in circles: the same thing {n|# time|# times}{what}', ru: 'ходит по кругу: одно и то же {n|# раз|# раза|# раз}{what}' },
+  'ab.errors': { en: 'going in circles: {n|# error|# errors} in a row{what}', ru: 'ходит по кругу: {n|# ошибка|# ошибки|# ошибок} подряд{what}' },
+  'ab.compact': { en: 'compacted its context {n|# time|# times}', ru: 'сжимал контекст {n|# раз|# раза|# раз}' },
+  'ab.permission': { en: 'stuck on a permission request for {m}', ru: 'висит на запросе разрешения {m}' },
+  'ab.min': { en: '{m} min', ru: '{m} мин' },
+  'ab.h': { en: '{h} h', ru: '{h} ч' },
+  'ab.hmin': { en: '{h} h {m} min', ru: '{h} ч {m} мин' },
+  'ab.tabChat': { en: 'Conversation', ru: 'Переписка' },
+  'ab.tabTask': { en: 'Task', ru: 'Задание' },
+  'ab.tabReport': { en: 'Report', ru: 'Отчёт' },
+  'ab.tabsLabel': { en: 'What was asked and what was delivered', ru: 'Что просили и что сдал' },
+  'ab.loading': { en: 'Reading…', ru: 'Читаю…' },
+  'ab.noTask': { en: 'Not an Orca dispatch: no task', ru: 'Не поручение Orca: задания нет' },
+  'ab.taskMissing': { en: 'Orca no longer has this task: it may have been removed', ru: 'Поручение не нашлось в Orca: возможно, его уже удалили' },
+  'ab.noReport': { en: 'No report yet: the task is in progress', ru: 'Отчёта ещё нет: задание в работе' },
+  'ab.noReportStatus': { en: 'No report · task: {status}', ru: 'Отчёта нет · задание: {status}' },
+  'ab.outcome.succeeded': { en: 'delivered', ru: 'сдано' },
+  'ab.outcome.failed': { en: 'failed', ru: 'не вышло' },
+  'ab.outcome.blocked': { en: 'blocked', ru: 'упёрся' },
+  'ab.status.completed': { en: 'completed', ru: 'выполнено' },
+  'ab.status.dispatched': { en: 'in progress', ru: 'в работе' },
+  'ab.status.blocked': { en: 'blocked', ru: 'заблокировано' },
+  'ab.status.failed': { en: 'failed', ru: 'не вышло' },
+  'ab.status.pending': { en: 'pending', ru: 'ждёт' },
+  'ab.status.ready': { en: 'ready', ru: 'готово к запуску' },
+  'ab.files': { en: 'files changed: {n}', ru: 'файлов изменено: {n}' },
+  'ab.whole': { en: 'show all ({k}k characters)', ru: 'показать целиком ({k} тыс. знаков)' },
+  'ab.less': { en: 'collapse', ru: 'свернуть' },
+  'ab.readError': { en: 'Could not read: {message}', ru: 'Не прочиталось: {message}' },
+  'ab.filterAll': { en: 'All', ru: 'Все' },
+  'ab.filterNeeds': { en: 'Waiting for you', ru: 'Ждут тебя' },
+  'ab.filterStuck': { en: 'Stuck', ru: 'Застряли' },
+  'ab.filterLabel': { en: 'Show', ru: 'Показать' },
+  'ab.noneStuck': { en: 'Nobody is stuck', ru: 'Никто не застрял' },
+  'ab.noneNeeds': { en: 'Nobody is waiting for you', ru: 'Никто не ждёт тебя' }
+})
+
+export const STRINGS = { ...COMMON, ...PLAN, ...MODEL, ...ACC, ...SYNC, ...SWITCH, ...SUMMARY, ...STAGE3, ...CARDS, ...SHOWS, ...WORKER, ...PANEL, ...UI_CANVAS, ...UI_FORMAT, ...UI_PANES, ...UI_CARDS, ...UI_SHOWS, ...DIGEST, ...LIMITCOST, ...MARKS, ...ADDON_B }

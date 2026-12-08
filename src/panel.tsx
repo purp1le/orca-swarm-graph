@@ -4,6 +4,7 @@ import { atom, Box, Button, EmptyState, IconButton, plugin, read, Row, set, Skel
 import type { Snapshot, SwarmNode } from './protocol'
 import { setLang, t } from './i18n'
 import './protocol'
+import { FilterBar, filterLists, panelFilter, whyLine } from './addonb-panel'
 
 const snap = atom<Snapshot | null>(null)
 const error = atom<string | null>(null)
@@ -104,8 +105,11 @@ export default function Panel() {
     )
   }
   const demo = s.options?.demo === true
-  const needs = s.nodes.filter((n) => n.needsYou)
-  const stuck = s.nodes.filter((n) => n.stuck)
+  // Filter «All · Waiting for you · Stuck» and the stuck reason in one line (src/addonb-panel.tsx).
+  const filter = read(panelFilter)
+  const { needs, stuck } = filterLists(s.nodes, filter)
+  const needsAll = s.nodes.filter((n) => n.needsYou).length
+  const stuckAll = s.nodes.filter((n) => n.stuck).length
   const lost = s.hosts.filter((h) => !h.ok)
   return (
     <Stack gap="md">
@@ -128,18 +132,19 @@ export default function Panel() {
           {note}
         </Text>
       ) : null}
+      {stuckAll > 0 ? <FilterBar needs={needsAll} stuck={stuckAll} /> : null}
       {needs.length > 0 ? (
         <Stack gap="sm">
           <Text weight="semibold" tone="warning">
             {t('panel.needsYou')}
           </Text>
-          {needs.map((n) => row(n, 'warning', [n.needsReason ?? t('panel.waitsAnswer'), ago(n.stateSince)].filter(Boolean).join(' · ')))}
+          {needs.map((n) => row(n, 'warning', whyLine(n, [n.needsReason ?? t('panel.waitsAnswer'), ago(n.stateSince)].filter(Boolean).join(' · '))))}
         </Stack>
       ) : null}
       {stuck.length > 0 ? (
         <Stack gap="sm">
           <Text weight="semibold">{t('panel.stuck')}</Text>
-          {stuck.map((n) => row(n, undefined, t('panel.noMovement', { ago: ago(n.updatedAt) })))}
+          {stuck.map((n) => row(n, undefined, whyLine(n, t('panel.noMovement', { ago: ago(n.updatedAt) }))))}
         </Stack>
       ) : null}
       {s.nodes.length === 0 && !demo ? (
@@ -150,7 +155,11 @@ export default function Panel() {
           </Button>
         </Stack>
       ) : needs.length === 0 && stuck.length === 0 ? (
-        <EmptyState title={t('panel.allGood')} description={t('panel.allGoodText')} icon="check" />
+        filter === 'all' ? (
+          <EmptyState title={t('panel.allGood')} description={t('panel.allGoodText')} icon="check" />
+        ) : (
+          <EmptyState title={filter === 'stuck' ? t('ab.noneStuck') : t('ab.noneNeeds')} icon="check" />
+        )
       ) : null}
       {lost.length > 0 ? <Text size="sm" muted>{t('panel.offline', { hosts: lost.map((h) => h.label).join(', ') })}</Text> : null}
     </Stack>

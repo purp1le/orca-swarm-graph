@@ -230,6 +230,49 @@
         "description": "Empty — “Cost” shows tokens only. For example “3 $” or “250 ₽”: then an estimate in money at this price is shown next to the tokens.",
         "type": "string",
         "default": ""
+      },
+      {
+        "key": "stuckIdleMinutes",
+        "title": "Stuck: no activity (minutes)",
+        "description": "A session listed as working that has not moved for longer gets a quiet “stuck” mark. Nothing is written to agents.",
+        "type": "integer",
+        "default": 30,
+        "minimum": 5,
+        "maximum": 600
+      },
+      {
+        "key": "stuckLoopRepeats",
+        "title": "Stuck: repeats before “going in circles”",
+        "description": "The same action, answer or tool error this many times in a row.",
+        "type": "integer",
+        "default": 4,
+        "minimum": 3,
+        "maximum": 20
+      },
+      {
+        "key": "stuckCompactions",
+        "title": "Stuck: context compactions",
+        "description": "This many context compactions in the readable part of the history (the last 60 entries).",
+        "type": "integer",
+        "default": 3,
+        "minimum": 2,
+        "maximum": 20
+      },
+      {
+        "key": "stuckPermissionMinutes",
+        "title": "Stuck: waiting on a permission request (minutes)",
+        "description": "A permission request waits for you longer than this — the orange mark gets the reason.",
+        "type": "integer",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 600
+      },
+      {
+        "key": "stuckReadHistory",
+        "title": "Stuck: read the history of working sessions",
+        "description": "Read only (orca agent read), at most once every 3 minutes per session: this shows loops, repeated errors and compactions. Off — only “no activity” and permission requests.",
+        "type": "boolean",
+        "default": true
       }
     ],
     "hooks": [

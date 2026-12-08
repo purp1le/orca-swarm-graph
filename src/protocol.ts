@@ -60,6 +60,8 @@ export type SwarmNode = {
   finished: boolean
   /** Числится работающим, но давно без движения (см. STUCK_MS). */
   stuck: boolean
+  /** Дополнение Б: почему застрял (одна причина); текст — `stuckText` из src/addonb-strings.ts. */
+  stuckWhy?: import('./stuck').StuckWhy | null
   /** Id сессии Orca (`orca_session_id:` без приставки); по нему читается переписка. */
   session: string | null
   /** Id сессии агента в истории Orca этого компьютера (для продолжения с места); только `local`. */

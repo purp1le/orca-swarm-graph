@@ -40,6 +40,7 @@ import { accountsView, buildReport, isReport, localSources, type HostCollect } f
 import { parseSshHosts, planSync, realExec, runItem, undoItem, type Exec, type SyncJournalEntry } from './accsync'
 import { homedir, hostname } from 'node:os'
 import type { CollectReport } from './protocol'
+import { installAddonB } from './addonb'
 
 export const GROUPS_KEY = 'groups'
 export const PINS_KEY = 'pins'
@@ -757,7 +758,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     version += 1
     const pendingView: RenamePending[] = pending.map(({ ref, ...p }) => p)
     snapshot = fitSnapshot(
-      buildSnapshot({
+      addonB.apply(buildSnapshot({
         now,
         hosts: raw,
         botCards,
@@ -773,7 +774,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         accounts: accountsView(hostCollects()),
         service: stage3?.service(),
         summary: stage3?.summary()
-      })
+      }))
     )
     snapshot = { ...snapshot, options: options() }
     orca.panels.post('swarm.changed', { version, at: now })
@@ -1160,6 +1161,18 @@ export default function activate(orca: OrcaWorkerApi): void {
     collectorOnly: () => collectorOnly
   })
   disposeHandlers.push(() => limitCost.dispose())
+
+  // Дополнение Б: застрявшие (только чтение истории) и «Задание»/«Отчёт» воркера.
+  const addonB = installAddonB({
+    orca,
+    run,
+    snapshot: () => snapshot,
+    ensureSnapshot,
+    rebuild: () => rebuild(Date.now()),
+    watching: () => Date.now() - lastWatch < TIMING.watchTtlMs,
+    dispatches: (host) => [...hosts.values()].find((h) => (h.env ? h.env.name : 'local') === host)?.dispatches ?? []
+  })
+  disposeHandlers.push(() => addonB.dispose())
 
   // Первый фоновый прогон чуть позже старта, чтобы не мешать запуску Orca.
   schedule(5_000)
