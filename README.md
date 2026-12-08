@@ -20,14 +20,14 @@ All screenshots use the built-in demo data (dark theme). Russian versions: `docs
 
 ## Install
 
-Needs Orca 1.4.291 or newer.
+Tested on Orca 1.4.293 (Linux, the canvas) and 1.4.291 (Windows, a collector). Earlier versions are not tested.
 
 ```sh
 orca plugin install purp1le/orca-swarm-graph
 ```
 
 Orca shows what the plugin asks for (see [Security](#security)) and prints the exact command to approve it:
-`orca plugin install purp1le/orca-swarm-graph --approve <fingerprint>`. A specific version: `purp1le/orca-swarm-graph@v0.2.0`.
+`orca plugin install purp1le/orca-swarm-graph --approve <fingerprint>`. A specific version: `purp1le/orca-swarm-graph@v0.3.0`.
 Installed from GitHub, the plugin key is `purp1le.swarm-graph`.
 
 From a folder (a clone, or to hack on it):
@@ -40,11 +40,13 @@ orca plugin dev load .        # development load: reloads on every file change; 
 
 ## How to open
 
-![How to open](docs/img/open.png)
-
 1. **Status bar** at the bottom of Orca: click **Swarm Graph** (it also shows how many agents wait for you).
+
+   <img src="docs/img/open-statusbar.png" alt="Swarm Graph in the status bar" width="156">
 2. **Right panel**: pick **Swarm Graph** among the panels and press **Open Swarm Graph**. The panel itself is a short list
    of what is running and who waits for you.
+
+   <img src="docs/img/open-panel.png" alt="The Swarm Graph panel" width="293">
 3. **Command palette**: *Swarm Graph: open the canvas*, or **Mod+Shift+G** (Ctrl+Shift+G / ⌘⇧G).
 4. **By itself**: once per Orca start (setting *Open the canvas when Orca starts*, on by default).
 
@@ -73,6 +75,30 @@ offers **Show demo**.
   work is heading.
 - **Several computers.** On every other computer the same plugin runs as a **collector** and answers the canvas over
   Orca's own connection to that server — see [Several computers](#several-computers).
+
+### Addons
+
+Details, rules and settings: [docs/addons.md](docs/addons.md).
+
+- **Morning digest.** Once a day a card in the feed: finished workers, what waits for you, what broke or got stuck,
+  tokens and limits, newly deferred items. Free: built from the plugin's own data. On by default; the model recap is off.
+- **Limit forecast and cost.** At the pace of the last hour, when each account runs out; a quiet "switch subscription"
+  hint before it happens. The *Cost* panel shows tokens per workspace, PR and task; money only if you set a price.
+- **Stuck agents.** A quiet grey mark with one reason: no activity, going in circles, repeated errors, context
+  compactions. A permission request stays orange. Reads working sessions' history, read only.
+- **Task and Report.** The dispatch text a worker got and its final report, next to its conversation.
+- **Marks on images.** Outline places on a before/after image and send them to the agent in one Orca letter
+  ([format](docs/cards.md#owner-marks-on-images)).
+- **Workspace cleanup.** Finished workspaces on every computer, removed only after your confirmation and never with an
+  agent or a terminal still open. Branches stay in git.
+
+| Morning digest | Cost |
+|---|---|
+| ![Digest](docs/img/digest.png) | ![Cost](docs/img/cost.png) |
+| **Stuck agents** | **Task and Report** |
+| ![Stuck](docs/img/stuck.png) | ![Report](docs/img/report.png) |
+| **Marks on images** | **Workspace cleanup** |
+| ![Marks](docs/img/marks.png) | ![Cleanup](docs/img/cleanup.png) |
 
 ## Cards
 
@@ -106,6 +132,15 @@ Orca → Settings → Plugins → Swarm Graph.
 | Path to the orca CLI | — | found automatically |
 | Cards: store folder | — | default per OS, see docs/cards.md |
 | Cards: pipeline passports | — | JSON `{project: path to a passport file}` |
+| Digest: morning card | on | free, from the plugin's own data |
+| Digest: time | 09:00 | local time; on the first start that day if Orca was closed |
+| Digest: model recap | **off** | costs tokens |
+| Forecast: hint ahead of the reset (minutes) | 15 | 0 — on any lead |
+| Cost: price per million tokens | — | empty — tokens only; e.g. `3 $` |
+| Stuck: no activity / repeats / compactions / permission | 30 min / 4 / 3 / 10 min | thresholds of the stuck mark |
+| Stuck: read the history of working sessions | on | read only (`agent read`); off — only "no activity" and permission requests |
+| Cleanup: days without activity | 7 | |
+| Cleanup: allow removal from another computer | **off** | on a collector: let another computer's canvas remove its workspaces |
 
 **Personal settings file.** Put a `swarm.local.json` next to `orca-plugin.json` (git ignores it) to keep your own values
 with your copy of the plugin. Its `settings` are written into Orca's plugin settings when the file changes; its `deploy`
@@ -145,22 +180,29 @@ summary launch only).
 through an allow-list in [`src/sources.ts`](src/sources.ts); anything else is refused:
 
 - read only: `worktree ps`, `environment list`, `bot list`, `bot item list`, `orchestration worker-list`, `orchestration run-show`,
-  `orchestration inbox`, `terminal list`, `account list` (limit percentages; addresses are dropped), `agent read`, `agent list`, `search`;
+  `orchestration inbox`, `orchestration task-list` (a worker's task and report), `terminal list`, `account list` (limit
+  percentages; addresses are dropped), `agent read`, `agent list`, `search`, `workspace cleanup preview`;
 - open a session on click: `worktree activate`, `terminal switch`;
 - rename (display names only): `worktree set --display-name`, `chat rename`, `terminal rename`;
 - `agent launch` only as `--agent claude --surface terminal --model …` (the summary session, off by default);
 - `terminal close` only by a tab handle (the summary tab, or tabs you confirmed in a subscription switch);
 - `account select` only inside a confirmed subscription switch;
-- `orchestration send` only as `--from swarm-graph --type handoff`: your answer to an agent's card;
-- `plugin dev request local.swarm-graph` with three fixed requests to collectors (`swarm.collect`, `swarm.cardsPull`, `swarm.image`).
+- `orchestration send` only as `--from swarm-graph --type handoff`: your answer to an agent's card, or your marks on its
+  images, sent when you press the button;
+- `worktree rm` only as `--worktree identity:…` with no other flags (no `--force`), only inside a cleanup you confirmed,
+  after every rule is checked again;
+- `plugin dev request local.swarm-graph` with fixed requests to collectors: `swarm.collect`, `swarm.cardsPull`,
+  `swarm.image`, and the cleanup pair `swarm.cleanupScan`, `swarm.cleanupLocal` (a collector removes only when its own
+  *Cleanup: allow removal from another computer* is on).
 
 **Files it reads:** Orca's own data through the commands above; Antigravity's conversation databases
 (`~/.gemini/antigravity*/conversations/*.db`, token numbers only); your plan and passport files; images named in cards.
-**Files it writes:** its card store (`~/.local/share/swarm-graph/shows` or the OS equivalent), the canvas file.
+**Files it writes:** its card store (`~/.local/share/swarm-graph/shows` or the OS equivalent: cards, digests, marks),
+the canvas file. **Files it removes:** only working copies in a confirmed cleanup, through Orca's `worktree rm`.
 
 **Network.** The plugin makes no network requests of its own. Servers are reached through Orca's existing connection.
-Two opt-in features send data elsewhere: the model summary (new parts of session conversations go to a Claude session,
-so to Anthropic, with no tools) and copying sign-ins (sign-in files go over SSH to your other computer; they are never
+Two opt-in features send data elsewhere: the model summary and the digest's model recap that uses it (new parts of
+session conversations go to a Claude session, so to Anthropic, with no tools) and copying sign-ins (sign-in files go over SSH to your other computer; they are never
 read or printed by the plugin).
 
 ## Limitations

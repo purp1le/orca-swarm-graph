@@ -72,6 +72,8 @@ A table `| Step | Made with | Decisions file line |` with long texts works too: 
 
 ## Owner marks on images
 
+![Marks viewer](img/marks.png)
+
 On a “before and after” card the owner opens an image full-size and outlines what to change: a rectangle or a freehand
 stroke plus a short text (up to 200 characters). **Send to agent** sends every unsent mark of the card in one Orca letter
 to the card's `reply` address (`--from swarm-graph --type handoff`, subject “Owner’s marks: <title>”). Without `reply`

@@ -60,7 +60,7 @@ const tasks: Record<string, TaskView> = {
         'All toolbar icons are on the 24 px grid now, strokes are 1.5 px.\n\n- The empty-state picture was redrawn as well.\n- Two icons (share, export) look heavier than before: marked in the card, waiting for your look.',
         'Все значки панели теперь на сетке 24 px, толщина линий 1,5 px.\n\n- Картинка пустого экрана тоже перерисована.\n- Два значка (поделиться, экспорт) стали тяжелее прежних: отмечены в карточке, ждут твоего взгляда.'
       ),
-      outcome: 'completed',
+      outcome: 'succeeded',
       at: now - 25 * MIN,
       files: 21
     }
