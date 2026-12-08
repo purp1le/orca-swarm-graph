@@ -92,7 +92,10 @@ const PLUGIN_REQUESTS: { head: string[]; data: RegExp }[] = [
 ]
 
 let mailArmed = false
-/** Письмо агенту — только ответ владельца на его карточку (после нажатия в стол решений). */
+/**
+ * Mail to an agent goes only this way, and only on the owner's action: the answer to a decision card (decision desk)
+ * and the owner's marks on a card's images ("Send to agent" in the marks viewer). Both go to the card's `reply`.
+ */
 export async function withMailSend<T>(fn: () => Promise<T>): Promise<T> {
   mailArmed = true
   try {
@@ -111,7 +114,7 @@ export function assertAllowed(args: string[]): void {
     return
   }
   if (args[0] === 'orchestration' && args[1] === 'send') {
-    if (!mailArmed) throw new Error('mail to an agent is only the owner\'s answer to a card')
+    if (!mailArmed) throw new Error('mail to an agent is only the owner\'s answer to a card or their marks on its images')
     const v = flagValues('orchestration send', args, new Set(['--from', '--to', '--type', '--subject', '--body', '--environment']))
     if (v.get('--from') !== 'swarm-graph' || v.get('--type') !== 'handoff' || !v.get('--to')) throw new Error('orchestration send only as the owner\'s answer: --from swarm-graph --type handoff --to …')
     return

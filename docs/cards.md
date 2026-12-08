@@ -69,3 +69,34 @@ Read only; set the path per project in the “Cards: pipeline passports” setti
 | 2 | Icons | vector redraw | — | 12/08 |
 
 A table `| Step | Made with | Decisions file line |` with long texts works too: the step shows a short line, the full text opens on click.
+
+## Owner marks on images
+
+On a “before and after” card the owner opens an image full-size and outlines what to change: a rectangle or a freehand
+stroke plus a short text (up to 200 characters). **Send to agent** sends every unsent mark of the card in one Orca letter
+to the card's `reply` address (`--from swarm-graph --type handoff`, subject “Owner’s marks: <title>”). Without `reply`
+no letter is sent: the marks are only saved by the plugin, so give `reply` if you want them.
+
+The letter has lines for a person and one JSON line after “Data for parsing (JSON):”. The text follows the plugin's
+interface language; the JSON keys are always the same.
+
+```text
+The owner marked 2 places on the images of the card “Toolbar icons” (id toolbar-icons, version 1, project Acme).
+Coordinates are fractions of the image width and height: 0…1 from the top-left corner, independent of zoom.
+
+1. pair 1 “toolbar”, “after”: rectangle x 0.60–0.80, y 0.36–0.78 — “the arrow is too thin”
+2. pair 1 “toolbar”, “after”: freehand stroke within x 0.32–0.52, y 0.36–0.56 — “align with the clock”
+
+Data for parsing (JSON):
+{"card":"toolbar-icons","ver":1,"marks":[{"n":1,"pair":0,"label":"toolbar","side":"after","image":"<sha-256>","px":[640,480],"shape":"rect","box":[0.6,0.36,0.2,0.42],"text":"the arrow is too thin"},{"n":2,…,"shape":"path","box":[0.32,0.36,0.2,0.2],"points":[[0.52,0.46],[0.5,0.52],…],"text":"align with the clock"}]}
+Saved in Swarm Graph.
+```
+
+- `pair` — index into your `pairs`, from 0; `label` — its label; `side` — `before` or `after`.
+- `image` — sha-256 of the image (it shows that this is that exact file version); `px` — its size in pixels, or `null`.
+- `box` — `[x, y, w, h]`: top-left corner, width and height as fractions of the image. Pixels: `x·width`, `y·height`.
+- `shape` — `rect` or `path`; a `path` also has `points`, up to 40 `[x, y]` points as fractions (the stroke is simplified).
+- `n` — the mark's number as in the owner's list; marks already sent are not sent again.
+- A new version of the card with different images starts marks afresh; older marks stay in the store.
+
+Storage: `marks.jsonl` next to `cards.jsonl` in the card store, append-only (deleting and sending are new records).

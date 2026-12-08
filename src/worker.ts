@@ -34,6 +34,7 @@ import { installStage3 } from './stage3'
 import { installShows, type AgentInfo } from './shows'
 import { installDigest } from './digest'
 import { installLimitCost } from './limitcost'
+import { installMarks } from './marksworker'
 import { agyDirs, nodeSqliteOpener, readAntigravity, type AgyCache, type OpenAgyDb } from './agy'
 import { accountsView, buildReport, isReport, localSources, type HostCollect } from './collect'
 import { parseSshHosts, planSync, realExec, runItem, undoItem, type Exec, type SyncJournalEntry } from './accsync'
@@ -1131,6 +1132,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     },
     demo: () => (demo ? demoCards(pluginRoot()) : null)
   })
+  // Owner marks on card images (src/marksworker.ts).
+  installMarks({ orca, run, shows, collectorOnly: () => collectorOnly })
 
   // Morning digest card (src/digest.ts): built from the plugin's own data; the model recap is a setting.
   const digest = installDigest({

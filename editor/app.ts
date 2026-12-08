@@ -9,6 +9,7 @@ import { createSync } from './accsync'
 import { createShows, type ShowsView } from './shows'
 import { wireDigestCanvas } from './digest'
 import { installLimitCost } from './limitcost'
+import { installMarks } from './marks'
 import { t } from '../src/i18n'
 import { esc, fmtClock, fmtDuration, fmtTokens, limitLine, limitWorst, stateLabel, statusLabel } from './format'
 
@@ -208,6 +209,8 @@ export function startApp(): void {
       if (snap && activeView === 'canvas') render()
     }
   })
+  // Owner marks on card images (editor/marks.ts).
+  installMarks({ root: $('shows'), toast: (msg, bad, ms) => toast(msg, bad, ms) })
   function renderViews(): void {
     const waiting = shows.waiting()
     $('views').innerHTML = VIEWS.map(
