@@ -8,6 +8,7 @@ import { createSwitch } from './switch'
 import { createSync } from './accsync'
 import { createShows, type ShowsView } from './shows'
 import { wireDigestCanvas } from './digest'
+import { installLimitCost } from './limitcost'
 import { t } from '../src/i18n'
 import { esc, fmtClock, fmtDuration, fmtTokens, limitLine, limitWorst, stateLabel, statusLabel } from './format'
 
@@ -1203,4 +1204,22 @@ export function startApp(): void {
     } else apply()
   }).observe(stage)
   apply()
+
+  // Limit forecast and the cost of a result (editor/limitcost.ts).
+  installLimitCost({
+    app,
+    pop,
+    snap: () => snap,
+    openSwitch: () => {
+      if (activeView !== 'canvas') setView('canvas')
+      if (activePane !== 'account') openPane('account')
+    },
+    closePane: () => {
+      if (activePane) openPane(activePane)
+    },
+    focus: (id) => {
+      if (activeView !== 'canvas') setView('canvas')
+      focusNode(id)
+    }
+  })
 }

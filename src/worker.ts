@@ -33,6 +33,7 @@ import './protocol'
 import { installStage3 } from './stage3'
 import { installShows, type AgentInfo } from './shows'
 import { installDigest } from './digest'
+import { installLimitCost } from './limitcost'
 import { agyDirs, nodeSqliteOpener, readAntigravity, type AgyCache, type OpenAgyDb } from './agy'
 import { accountsView, buildReport, isReport, localSources, type HostCollect } from './collect'
 import { parseSshHosts, planSync, realExec, runItem, undoItem, type Exec, type SyncJournalEntry } from './accsync'
@@ -1145,6 +1146,20 @@ export default function activate(orca: OrcaWorkerApi): void {
     course: { state: () => stage3?.summary(), pass: () => stage3!.pass(true) }
   })
   disposeHandlers.push(digest.dispose)
+
+  // Limit forecast and the cost of a result (src/limitcost.ts).
+  const limitCost = installLimitCost({
+    orca,
+    snapshot: () => snapshot,
+    ensureSnapshot: () => ensureSnapshot(false),
+    hosts: () => [...hosts.values()].map((h) => ({ host: h.env ? h.env.name : 'local', label: h.label, worktrees: h.worktrees })),
+    history: () => ({ local: historyOk ? sessions : null, ...Object.fromEntries([...collected].map(([k, v]) => [k, v.report?.sessions ?? null])) }),
+    collectorOnly: () => collectorOnly
+  })
+  disposeHandlers.push(() => limitCost.dispose())
+
+  // Первый фоновый прогон чуть позже старта, чтобы не мешать запуску Orca.
+  schedule(5_000)
 
   // Local settings first, then the first background pass a little after start, so Orca's own start is not slowed.
   void seedLocalSettings()

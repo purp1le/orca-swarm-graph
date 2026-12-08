@@ -214,6 +214,22 @@
         "description": "Off by default; costs tokens. Add the model’s “course” lines to the digest (the same mechanism as “Direction: model summary”). If the course is older than the previous digest, one model pass runs.",
         "type": "boolean",
         "default": false
+      },
+      {
+        "key": "limitHintMinutes",
+        "title": "Forecast: hint ahead of the reset (minutes)",
+        "description": "Show a quiet “switch subscription” hint when, at the pace of the last hour, a limit runs out at least this many minutes before it resets. 0 — on any lead. The subscription is never switched by itself: the hint opens “Subscription”, where a switch needs your confirmation.",
+        "type": "integer",
+        "default": 15,
+        "minimum": 0,
+        "maximum": 1440
+      },
+      {
+        "key": "pricePerMillion",
+        "title": "Cost: price per million tokens",
+        "description": "Empty — “Cost” shows tokens only. For example “3 $” or “250 ₽”: then an estimate in money at this price is shown next to the tokens.",
+        "type": "string",
+        "default": ""
       }
     ],
     "hooks": [

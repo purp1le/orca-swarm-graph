@@ -686,4 +686,44 @@ const DIGEST = E({
   'dg.logFail': { en: 'digest not built: {x}', ru: 'сводка не собрана: {x}' }
 })
 
-export const STRINGS = { ...COMMON, ...PLAN, ...MODEL, ...ACC, ...SYNC, ...SWITCH, ...SUMMARY, ...STAGE3, ...CARDS, ...SHOWS, ...WORKER, ...PANEL, ...UI_CANVAS, ...UI_FORMAT, ...UI_PANES, ...UI_CARDS, ...UI_SHOWS, ...DIGEST }
+const LIMITCOST = E({
+  'lc.bubbleLabel': { en: 'Cost', ru: 'Цена' },
+  'lc.byTask': { en: 'Tasks', ru: 'Задачи' },
+  'lc.byWorkspace': { en: 'Workspaces', ru: 'Пространства' },
+  'lc.close': { en: 'Close (Esc)', ru: 'Закрыть (Esc)' },
+  'lc.costEmpty': { en: 'No token counts yet.', ru: 'Счёта токенов пока нет.' },
+  'lc.costFoot': { en: 'All tokens of the sessions, including cache reads. Servers: sessions of the last two days from their collector.', ru: 'Все токены сессий, включая чтение из кэша. Серверы — сессии за двое суток от их сборщика.' },
+  'lc.costFootMoney': { en: 'Money is an estimate at {price} per million tokens (plugin setting).', ru: 'Деньги — оценка по цене {price} за миллион токенов (настройка плагина).' },
+  'lc.costNav': { en: 'Cost', ru: 'Цена' },
+  'lc.costTip': { en: 'Tokens per workspace, pull request and task', ru: 'Токены по пространствам, PR и задачам' },
+  'lc.costTitle': { en: 'Cost', ru: 'Цена' },
+  'lc.enough': { en: 'at this pace {name} lasts until the reset (in {reset})', ru: 'при таком темпе {name} хватит до сброса (через {reset})' },
+  'lc.enoughNoReset': { en: 'at this pace {name} lasts', ru: 'при таком темпе {name} хватит' },
+  'lc.forecastNote': { en: 'Pace over the last hour of readings. Only a hint: the plugin never switches subscriptions itself.', ru: 'Темп — по замерам за последний час. Только подсказка: сам плагин подписку не переключает.' },
+  'lc.forecastTitle': { en: 'Forecast', ru: 'Прогноз' },
+  'lc.idle': { en: '{name} is not being spent, resets in {reset}', ru: '{name} сейчас не тратится, сброс через {reset}' },
+  'lc.idleNoReset': { en: '{name} is not being spent', ru: '{name} сейчас не тратится' },
+  'lc.learning': { en: 'measuring the pace: {min} more min of readings', ru: 'темп считается: нужно ещё {min} мин замеров' },
+  'lc.noForecast': { en: 'No account is being spent yet.', ru: 'Пока ни один аккаунт не тратится.' },
+  'lc.partPr': { en: '{pr}', ru: '{pr}' },
+  'lc.partTask': { en: 'with workers', ru: 'с воркерами' },
+  'lc.partWorkspace': { en: 'workspace', ru: 'пространство' },
+  'lc.runsOut': { en: 'at this pace {name} runs out in ~{left}, resets in {reset}', ru: 'при таком темпе {name} кончится через ~{left}, сброс через {reset}' },
+  'lc.runsOutNoReset': { en: 'at this pace {name} runs out in ~{left}', ru: 'при таком темпе {name} кончится через ~{left}' },
+  'lc.session1': { en: '1 session', ru: '1 сессия' },
+  'lc.sessions': { en: '{n} sessions', ru: 'сессий: {n}' },
+  'lc.showOnCanvas': { en: 'Show on the canvas', ru: 'Показать на холсте' },
+  'lc.spent': { en: '{name} is used up, resets in {reset}', ru: '{name} кончился, сброс через {reset}' },
+  'lc.spentNoReset': { en: '{name} is used up', ru: '{name} кончился' },
+  'lc.switchLink': { en: 'switch subscription', ru: 'переключить подписку' },
+  'lc.switchTip': { en: 'Opens “Subscription”: the switch happens only after you confirm it there', ru: 'Откроет «Подписку»: переключение — только после твоего подтверждения там' },
+  'lc.tokensShort': { en: '{n} tokens', ru: '{n} токенов' },
+  'lc.used': { en: '{used}% used', ru: 'занято {used}%' },
+  'lc.worker1': { en: 'with 1 worker', ru: 'с 1 воркером' },
+  'lc.workers': { en: 'with {n} workers', ru: 'с воркерами: {n}' },
+  'lc.unit.min': { en: 'min', ru: 'мин' },
+  'lc.unit.h': { en: 'h', ru: 'ч' },
+  'lc.unit.d': { en: 'd', ru: 'д' }
+})
+
+export const STRINGS = { ...COMMON, ...PLAN, ...MODEL, ...ACC, ...SYNC, ...SWITCH, ...SUMMARY, ...STAGE3, ...CARDS, ...SHOWS, ...WORKER, ...PANEL, ...UI_CANVAS, ...UI_FORMAT, ...UI_PANES, ...UI_CARDS, ...UI_SHOWS, ...DIGEST, ...LIMITCOST }
