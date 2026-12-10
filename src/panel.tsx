@@ -39,6 +39,12 @@ async function openCanvas(): Promise<void> {
   set(notice, r.ok ? null : r.message)
 }
 
+/** Open the canvas on the list of the bots' questions. */
+async function showAsks(): Promise<void> {
+  const r = await plugin.request('swarm.showView', { view: 'asks' })
+  set(notice, r.ok ? null : r.message)
+}
+
 async function setDemo(on: boolean): Promise<void> {
   await plugin.request('swarm.demo', { on })
   await load(true)
@@ -111,6 +117,7 @@ export default function Panel() {
   const needsAll = s.nodes.filter((n) => n.needsYou).length
   const stuckAll = s.nodes.filter((n) => n.stuck).length
   const lost = s.hosts.filter((h) => !h.ok)
+  const asks = s.asks?.length ?? 0
   return (
     <Stack gap="md">
       <Row justify="between" align="center" gap="xs">
@@ -123,6 +130,23 @@ export default function Panel() {
             <Text size="sm">{t('demo.banner')}</Text>
             <Button variant="outline" size="sm" onPress={() => setDemo(false)}>
               {t('demo.hide')}
+            </Button>
+          </Row>
+        </Box>
+      ) : null}
+      {asks > 0 ? (
+        <Box border="warning" radius="md" padding="sm">
+          <Row justify="between" align="center" gap="sm">
+            <Stack gap="none">
+              <Text weight="semibold" tone="warning">
+                {t('ask.panel')} · {asks}
+              </Text>
+              <Text size="sm" muted truncate>
+                {s.asks[0].bot} · {s.asks[0].question}
+              </Text>
+            </Stack>
+            <Button variant="outline" size="sm" tooltip={t('ask.panelTip')} onPress={showAsks}>
+              {t('ask.panelOpen')}
             </Button>
           </Row>
         </Box>

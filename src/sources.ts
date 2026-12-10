@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { BotCard, LimitWindow, PlanInfo, SubLimit } from './protocol'
+import type { AskDecision, BotAskRaw, BotCard, LimitWindow, PlanInfo, SubLimit } from './protocol'
 import type { RawDispatch, RawMail, RawWorktree } from './model'
 import type { RawTerminal } from './rename'
 import { isPlanCandidate, parsePlan } from './plan'
@@ -35,6 +35,17 @@ const READ_ONLY = new Set([
 ])
 /** Открытие сессии на сервере по клику (то же, что клик в боковой панели Orca). */
 const OPEN_ONLY = new Set(['worktree activate', 'terminal switch'])
+/** `bot chats` lists a bot's chats; `bot chats open <id> --bot <name> --focus` only shows one of them. */
+function botChatsAllowed(args: string[]): boolean {
+  if (args[0] !== 'bot' || args[1] !== 'chats') return false
+  if (args[2] === 'open') {
+    flagValues('bot chats open', ['bot', 'chats', ...args.slice(4)], new Set(['--bot']), new Set(['--focus']))
+    if (!/^(chat:)?[\w:-]+$/.test(args[3] ?? '')) throw new Error('bot chats open only by a chat id')
+    return true
+  }
+  flagValues('bot chats', args, new Set(['--bot']))
+  return true
+}
 /** Переименование: только отображаемое имя и только эти флаги (ветки, папки и пути не трогаются). */
 const RENAME_FLAGS: Record<string, Set<string>> = {
   'worktree set': new Set(['--worktree', '--display-name', '--environment']),
@@ -128,8 +139,9 @@ export function assertAllowed(args: string[]): void {
     flagValues('search', ['search', '', ...args.slice(1)], new Set(['--query', '--scope', '--limit', '--sort', '--environment']))
     return
   }
+  if (botChatsAllowed(args)) return
   const head = `${args[0]} ${args[1]}`
-  if (head === 'bot item' && args[2] !== 'list') throw new Error(`command not allowed: ${args.slice(0, 3).join(' ')}`)
+  if (head === 'bot item' && args[2] !== 'list' && args[2] !== 'show') throw new Error(`command not allowed: ${args.slice(0, 3).join(' ')}`)
   const flags = RENAME_FLAGS[head]
   if (flags) {
     for (let i = 2; i < args.length; i += 2) if (!flags.has(args[i])) throw new Error(`flag not allowed: ${head} ${args[i]}`)
@@ -348,40 +360,132 @@ export async function readLimits(run: CliRunner): Promise<SubLimit[]> {
   return parseLimits(await run(['account', 'list'], 10_000))
 }
 
+type RawReply = { label?: unknown; detail?: unknown; recommended?: unknown }
+type RawDecision = { question?: unknown; replies?: RawReply[] | null; options?: RawReply[] | null; multi?: unknown }
+type RawQuestion = { eventId?: unknown; text?: unknown; gist?: unknown; decisions?: RawDecision[] | null; at?: unknown }
+
 type RawItem = {
   number?: number
   title?: string
   status?: string
-  question?: { text?: string } | null
+  question?: RawQuestion | null
+  chat?: { id?: string | null } | null
   updatedAt?: string | number | null
   lastActivityAt?: string | number | null
 }
 
-export async function readBotCards(run: CliRunner): Promise<{ bots: string[]; cards: BotCard[] }> {
+/** A chat of a bot as `orca bot chats --bot <name>` lists it. */
+export type RawBotChat = { id: string; title: string; home: boolean; lastActivityAt: number | null }
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+
+/**
+ * The Needs-you comment of an item: the context above the questions and each decision with its quick replies.
+ * The texts are the bot's words, kept as plain text (the views escape them).
+ */
+export function parseAsk(q: RawQuestion | null | undefined): BotAskRaw | null {
+  if (!q || typeof q !== 'object') return null
+  const text = str(q.text).trim()
+  const decisions: AskDecision[] = (Array.isArray(q.decisions) ? q.decisions : [])
+    .map((d) => ({
+      question: str(d?.question).trim(),
+      options: (Array.isArray(d?.replies) ? d.replies : Array.isArray(d?.options) ? d.options : [])
+        .map((r) => ({ label: str(r?.label).trim(), detail: str(r?.detail).trim() || null, recommended: r?.recommended === true }))
+        .filter((o) => o.label),
+      multi: d?.multi === true
+    }))
+    .filter((d) => d.question || d.options.length > 0)
+  if (!text && decisions.length === 0) return null
+  // The comment is the context and then the question lines: cut at the first question.
+  let context = text
+  const first = decisions.find((d) => d.question)?.question
+  const cut = first ? text.indexOf(first) : -1
+  if (cut >= 0) context = text.slice(0, cut).replace(/(?:^|\n)\s*1[.)]\s*$/, '').trim()
+  else if (decisions.length > 0 && str(q.gist).trim()) context = str(q.gist).trim()
+  return {
+    eventId: str(q.eventId) || null,
+    text,
+    context: context || null,
+    decisions,
+    at: typeof q.at === 'number' ? q.at : null
+  }
+}
+
+/** When the bot asked: the time of the comment event on the item (`orca bot item show`). */
+async function askTime(run: CliRunner, number: number, eventId: string): Promise<number | null> {
+  const r = (await run(['bot', 'item', 'show', String(number)], 10_000)) as { events?: { id?: string; at?: number; kind?: string; data?: { to?: string } }[] }
+  const events = r.events ?? []
+  const hit = events.find((e) => e.id === eventId)
+  if (typeof hit?.at === 'number') return hit.at
+  // The comment is older than the page of events: the last move to Needs you.
+  const moved = [...events].reverse().find((e) => e.kind === 'status' && e.data?.to === 'needs_you')
+  return typeof moved?.at === 'number' ? moved.at : null
+}
+
+/** Times of questions already read: `<bot>#<item>@<event>` → ms. The same comment is looked up once. */
+export type AskTimes = Map<string, number | null>
+
+export async function readBotCards(
+  run: CliRunner,
+  askTimes: AskTimes = new Map()
+): Promise<{ bots: string[]; cards: BotCard[]; chats: Record<string, RawBotChat[]> }> {
   const list = (await run(['bot', 'list'], 10_000)) as { bots?: { name?: string; paused?: boolean }[] }
   const bots = (list.bots ?? []).map((b) => b.name).filter((n): n is string => typeof n === 'string')
   const cards: BotCard[] = []
+  const chats: Record<string, RawBotChat[]> = {}
+  const seen = new Set<string>()
   await Promise.all(
     bots.map(async (bot) => {
       try {
         const r = (await run(['bot', 'item', 'list', '--bot', bot], 10_000)) as { items?: RawItem[] }
         for (const it of r.items ?? []) {
+          const status = String(it.status ?? '')
+          const number = Number(it.number ?? 0)
+          const ask = status === 'needs_you' ? parseAsk(it.question) : null
+          if (ask && ask.at === null && ask.eventId) {
+            const key = `${bot}#${number}@${ask.eventId}`
+            seen.add(key)
+            if (!askTimes.has(key)) askTimes.set(key, await askTime(run, number, ask.eventId).catch(() => null))
+            ask.at = askTimes.get(key) ?? null
+          }
           cards.push({
             bot,
-            number: Number(it.number ?? 0),
+            number,
             title: String(it.title ?? ''),
-            status: String(it.status ?? ''),
-            question: it.question?.text ? String(it.question.text).replace(/\s+/g, ' ').slice(0, 400) : null,
-            updatedAt: toMs(it.lastActivityAt ?? it.updatedAt)
+            status,
+            question: typeof it.question?.text === 'string' && it.question.text ? it.question.text.replace(/\s+/g, ' ').slice(0, 400) : null,
+            updatedAt: toMs(it.lastActivityAt ?? it.updatedAt),
+            ask,
+            chatId: typeof it.chat?.id === 'string' ? it.chat.id : null
           })
         }
       } catch {
         // Бот недоступен: просто без карточек.
       }
+      try {
+        chats[bot] = parseBotChats(await run(['bot', 'chats', '--bot', bot], 10_000))
+      } catch {
+        // An older Orca without `bot chats`: the card shows the sessions `worktree ps` gives.
+      }
     })
   )
+  for (const k of [...askTimes.keys()]) if (!seen.has(k)) askTimes.delete(k)
   cards.sort((a, b) => statusRank(a.status) - statusRank(b.status) || (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
-  return { bots, cards }
+  return { bots, cards, chats }
+}
+
+/** `orca bot chats --bot <name>`: open chats only (closed Home chats take no mail and are hidden by Orca too). */
+export function parseBotChats(result: unknown): RawBotChat[] {
+  const list = (result as { chats?: unknown } | null)?.chats
+  if (!Array.isArray(list)) return []
+  return list
+    .filter((c): c is Record<string, unknown> => Boolean(c) && typeof c === 'object' && typeof (c as { id?: unknown }).id === 'string' && (c as { closed?: unknown }).closed !== true)
+    .map((c) => ({
+      id: c.id as string,
+      title: str(c.title).trim(),
+      home: c.home === true,
+      lastActivityAt: toMs(c.lastActivityAt as string | number | null | undefined)
+    }))
 }
 
 function statusRank(s: string): number {
@@ -391,6 +495,7 @@ function statusRank(s: string): number {
 function toMs(v: string | number | null | undefined): number | null {
   if (typeof v === 'number') return v
   if (typeof v === 'string') {
+    if (/^\d{10,}$/.test(v)) return Number(v)
     const t = Date.parse(v)
     return Number.isFinite(t) ? t : null
   }

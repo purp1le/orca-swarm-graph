@@ -843,4 +843,49 @@ const CLEANUP = E({
   'cl.noAnswerFor': { en: 'the collector did not answer for this workspace', ru: 'сборщик не ответил по этому пространству' }
 })
 
-export const STRINGS = { ...COMMON, ...PLAN, ...MODEL, ...ACC, ...SWITCH, ...SUMMARY, ...STAGE3, ...CARDS, ...SHOWS, ...WORKER, ...PANEL, ...UI_CANVAS, ...UI_FORMAT, ...UI_PANES, ...UI_CARDS, ...UI_SHOWS, ...DIGEST, ...LIMITCOST, ...MARKS, ...ADDON_B, ...CLEANUP }
+const ASKS = E({
+  'w.barTipAsks': { en: 'Bot questions waiting for you: {n}', ru: 'Вопросов ботов ждут ответа: {n}' },
+  'w.askGone': { en: 'This question is already answered or closed', ru: 'На этот вопрос уже ответили или его закрыли' },
+  'w.askOpened': { en: 'Opened {bot}’s chat with item #{n}: answer it there', ru: 'Открыл чат бота {bot} с карточкой #{n}: ответьте там' },
+  'w.botOpened': { en: 'Opened {bot}’s home', ru: 'Открыл дом бота {bot}' },
+  'w.botChatOpened': { en: 'Opened {bot}’s chat', ru: 'Открыл чат бота {bot}' },
+  'w.botNoHome': { en: '{bot} has no home folder on this computer', ru: 'У бота {bot} нет дома на этом компьютере' },
+  'ui.v.asks': { en: 'Waiting for you', ru: 'Ждут вас' },
+  'ui.v.asksTip': { en: 'Every question and approval your bots wait for, in one list', ru: 'Все вопросы и согласования, которых ждут ваши боты, одним списком' },
+  'ask.title': { en: 'Waiting for you', ru: 'Ждут вас' },
+  'ask.count': { en: '{n|# question|# questions}', ru: '{n|# вопрос|# вопроса|# вопросов}' },
+  'ask.lead': { en: 'Oldest first. Orca lets only you answer a bot’s item, in Orca itself: “Answer in Orca” opens the bot’s chat with this item. Once you answer, the question leaves this list by itself.', ru: 'Сначала самые давние. Ответить на карточку бота Orca даёт только вам и только в самой Orca: «Ответить в Orca» открывает чат бота с этой карточкой. После ответа вопрос сам уйдёт из списка.' },
+  'ask.empty': { en: 'Nothing is waiting for you now', ru: 'Сейчас от вас ничего не ждут' },
+  'ask.emptyHint': { en: 'New questions from bots appear here by themselves.', ru: 'Новые вопросы ботов появятся здесь сами.' },
+  'ask.waits': { en: 'waits {d}', ru: 'ждёт {d}' },
+  'ask.item': { en: 'item #{n}', ru: 'карточка #{n}' },
+  'ask.part': { en: 'question {i} of {of}', ru: 'вопрос {i} из {of}' },
+  'ask.context': { en: 'Context', ru: 'Контекст' },
+  'ask.recommended': { en: 'recommended', ru: 'рекомендовано' },
+  'ask.multi': { en: 'several can be chosen', ru: 'можно выбрать несколько' },
+  'ask.options': { en: 'Quick replies (choose in Orca)', ru: 'Варианты ответа (выбираются в Orca)' },
+  'ask.optionTip': { en: 'Opens the bot’s chat: pick “{label}” on the item there', ru: 'Откроет чат бота: выберите «{label}» на карточке там' },
+  'ask.answer': { en: 'Answer in Orca', ru: 'Ответить в Orca' },
+  'ask.answerTip': { en: 'Open the bot’s chat with this item; a quick reply or your own words go to the bot as your comment', ru: 'Открыть чат бота с этой карточкой; вариант или ответ своими словами уйдёт боту вашим комментарием' },
+  'ask.ownWords': { en: 'Your own words — in Orca', ru: 'Своими словами — в Orca' },
+  'ask.whyNoReply': { en: 'Why not here: Orca gives plugins no way to write on a bot’s item as you. A plugin could only write as a bot, and then the bot would not get your answer.', ru: 'Почему не здесь: Orca не даёт плагинам писать на карточку бота от вашего имени. Плагин смог бы писать только как бот — и бот не получил бы ваш ответ.' },
+  'ask.demoNote': { en: 'Demo questions: “Answer in Orca” has nothing to open.', ru: 'Вопросы из демо: «Ответить в Orca» открывать нечего.' },
+  'ask.panel': { en: 'Bot questions', ru: 'Вопросы ботов' },
+  'ask.panelOpen': { en: 'Open the list', ru: 'Открыть список' },
+  'ask.panelTip': { en: 'Every question your bots wait for, on the canvas', ru: 'Все вопросы ботов к вам — на холсте' },
+  'ask.from': { en: '{bot} · {title}', ru: '{bot} · {title}' },
+  'bc.chats': { en: 'Chats', ru: 'Чаты' },
+  'bc.count': { en: '{n|# chat|# chats}', ru: '{n|# чат|# чата|# чатов}' },
+  'bc.home': { en: 'Home', ru: 'Домашний' },
+  'bc.active': { en: 'active {ago} ago', ru: 'был активен {ago} назад' },
+  'bc.now': { en: 'now', ru: 'сейчас' },
+  'bc.open': { en: 'Open this chat in Orca', ru: 'Открыть этот чат в Orca' },
+  'bc.st.working': { en: 'working', ru: 'в работе' },
+  'bc.st.waiting': { en: 'waits for you', ru: 'ждёт вас' },
+  'bc.st.done': { en: 'idle', ru: 'свободен' },
+  'bc.more': { en: '{n|# more chat|# more chats}', ru: 'ещё {n|# чат|# чата|# чатов}' },
+  'bc.ownerBot': { en: 'Bot', ru: 'Бот' },
+  'bc.questions': { en: 'Questions for you', ru: 'Вопросы к вам' }
+})
+
+export const STRINGS = { ...ASKS, ...COMMON, ...PLAN, ...MODEL, ...ACC, ...SWITCH, ...SUMMARY, ...STAGE3, ...CARDS, ...SHOWS, ...WORKER, ...PANEL, ...UI_CANVAS, ...UI_FORMAT, ...UI_PANES, ...UI_CARDS, ...UI_SHOWS, ...DIGEST, ...LIMITCOST, ...MARKS, ...ADDON_B, ...CLEANUP }

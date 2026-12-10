@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.4 — 2026-12-10
+
+- Fix: a bot showed up as several identical cards in the *Bots* row. Orca puts the bot's name (`bot`) on every
+  workspace the bot made or took over for its workers, and the plugin took each of them for the bot's home. Only the
+  workspace Orca marks as the home (`botHome`) is the bot now; the others are ordinary nodes in their project, with the
+  bot named in their details. Sessions inside the home (automation runs) no longer become separate nodes either.
+- Bots: one card per bot with its chats inside — the Home chat and automation runs, from `orca bot chats`, with names
+  and last activity; a click opens the chat in Orca. The card shows the most urgent of its chats.
+- New: **Waiting for you** — every open question of every bot in one list, a tab next to the canvas. Oldest first; bot,
+  item, how long it waits, the question, the context (folded), the quick replies with the recommended one marked. An
+  item with several questions shows each one separately. The list follows Orca by itself (every 20 s while a view is
+  open) and the status bar tooltip and the side panel show the count. Orca lets only the owner answer a bot's item, in
+  Orca itself (the CLI refuses: “Only a bot writes items”), so the plugin does not answer for you: **Answer in Orca**
+  opens the bot's chat with that item.
+- New CLI commands, read and show only: `bot item show` (when a question was asked), `bot chats`, `bot chats open
+  <chat> --bot <name> --focus`. No new permissions.
+
 ## 0.3.3 — 2026-12-08
 
 - Removed: copying sign-ins between computers (*Copy accounts…* in the Accounts panel, settings *Accounts: copy

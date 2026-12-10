@@ -25,7 +25,9 @@ import {
   readTerminals,
   readWorktrees,
   resolveCli,
+  type AskTimes,
   type CliRunner,
+  type RawBotChat,
   type Environment
 } from './sources'
 import type { BotCard, SubLimit } from './protocol'
@@ -157,7 +159,11 @@ export default function activate(orca: OrcaWorkerApi): void {
   let envsAt = 0
   let botCards: BotCard[] = []
   let bots: string[] = []
+  let botChats: Record<string, RawBotChat[]> = {}
+  const askTimes: AskTimes = new Map()
   let botsAt = 0
+  /** A view the panel asked the canvas to show, for a canvas that is only opening. */
+  let pendingView: { view: 'asks'; at: number } | null = null
   let planPath = ''
   let direction: Direction = { source: 'plan-file', sourceLabel: '', summary: null, plans: [], error: t('plan.notYet'), at: null }
   let directionAt = 0
@@ -334,7 +340,6 @@ export default function activate(orca: OrcaWorkerApi): void {
     const { watchMs } = await loadSettings()
     // Только сборщик: свои данные, без опроса других компьютеров и переименований.
     if (collectorOnly) mode = 'local'
-    void watchMs
     const now = Date.now()
     if (mode === 'all' && now - envsAt >= TIMING.environmentsMs) {
       try {
@@ -356,11 +361,14 @@ export default function activate(orca: OrcaWorkerApi): void {
     )
     await Promise.race([Promise.all(jobs), delay(TIMING.hostWaitMs)])
     settled = true
-    if (mode === 'all' && (slowParts || now - botsAt >= TIMING.slowMs)) {
+    // The owner's questions: while a view is open, as often as the sessions, so an answered one leaves soon.
+    const botsEvery = now - lastWatch < TIMING.watchTtlMs ? Math.min(TIMING.slowMs, watchMs) : TIMING.slowMs
+    if (mode === 'all' && (slowParts || now - botsAt >= botsEvery)) {
       try {
-        const r = await readBotCards(run)
+        const r = await readBotCards(run, askTimes)
         bots = r.bots
         botCards = r.cards
+        botChats = r.chats
         botsAt = now
       } catch {
         // Ботов не видно: без карточек.
@@ -681,6 +689,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         now,
         hosts: raw,
         botCards,
+        botChats,
         groups,
         direction,
         version,
@@ -705,6 +714,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const { working } = s.counts
     // «Ждут тебя» — и сессии, и карточки, где нужен ответ или глаза владельца.
     const cardsWaiting = shows?.waiting() ?? 0
+    const asks = s.asks?.length ?? 0
     const waiting = s.counts.waiting + cardsWaiting
     // A button, not a counter: always the icon and the name; someone waiting turns it orange with a bell,
     // the numbers are in the tooltip.
@@ -714,7 +724,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         text: t('w.bar'),
         icon: waiting > 0 ? 'bell' : 'activity',
         tone: waiting > 0 ? 'warning' : 'neutral',
-        tooltip: `${t('w.barTip', { working })}${waiting ? t('w.barTipWaiting', { waiting }) : ''}${cardsWaiting ? t('w.barTipCards', { n: cardsWaiting }) : ''})`
+        tooltip: `${t('w.barTip', { working })}${waiting ? t('w.barTipWaiting', { waiting }) : ''}${cardsWaiting ? t('w.barTipCards', { n: cardsWaiting }) : ''})${asks ? `. ${t('w.barTipAsks', { n: asks })}` : ''}`
       })
     } catch {
       // Строки состояния может не быть (тесты, браузерный клиент).
@@ -809,6 +819,47 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('swarm.open', async ({ nodeId }) => (demo ? { ok: false, message: t('w.demoOpen') } : openNode(nodeId)))
   orca.panels.handle('swarm.openCanvas', async () => openCanvas('panel'))
+  orca.panels.handle('swarm.openBotChat', async ({ bot, chatId }) => (demo ? { ok: false, message: t('w.demoOpen') } : openBotChat(bot, chatId)))
+  orca.panels.handle('swarm.openAsk', async ({ askId }) => {
+    if (demo) return { ok: false, message: t('w.demoOpen') }
+    const ask = snapshot?.asks.find((a) => a.id === askId)
+    if (!ask) return { ok: false, message: t('w.askGone') }
+    const r = await openBotChat(ask.bot, ask.chatId)
+    return r.ok ? { ok: true, message: t('w.askOpened', { bot: ask.bot, n: ask.number }) } : r
+  })
+  orca.panels.handle('swarm.showView', async ({ view }) => {
+    pendingView = { view, at: Date.now() }
+    orca.panels.post('swarm.view', { view })
+    return openCanvas('panel')
+  })
+  orca.panels.handle('swarm.pendingView', async () => {
+    const p = pendingView
+    pendingView = null
+    return { view: p && Date.now() - p.at < 60_000 ? p.view : null }
+  })
+
+  /**
+   * A bot's chat on screen: the bot's home first (Orca shows its chats there), then the chat's tab
+   * (`orca bot chats open --focus` gives a running chat its tab back and makes it active). Only shows; writes nothing.
+   */
+  async function openBotChat(bot: string, chatId: string | null): Promise<OpenResult> {
+    const node = snapshot?.nodes.find((n) => n.kind === 'bot' && n.title === bot && n.host === 'local')
+    const home = node?.open.workspaceId ?? null
+    try {
+      if (home) await orca.host.call('workspace.open', { workspaceId: home })
+    } catch (e) {
+      orca.log(`open bot chat: home of ${bot} did not open: ${shortError(e)}`)
+    }
+    if (!chatId) return home ? { ok: true, message: t('w.botOpened', { bot }) } : { ok: false, message: t('w.botNoHome', { bot }) }
+    try {
+      await run(['bot', 'chats', 'open', chatId, '--bot', bot, '--focus'], 15_000)
+      return { ok: true, message: t('w.botChatOpened', { bot }) }
+    } catch (e) {
+      // A chat that already has its tab, or a closed one: the home is on screen anyway.
+      orca.log(`open bot chat: ${bot} ${chatId}: ${shortError(e)}`)
+      return home ? { ok: true, message: t('w.botOpened', { bot }) } : { ok: false, message: t('w.openFailed', { message: shortError(e) }) }
+    }
+  }
   // The status bar item, the palette and Mod+Shift+G all run this command.
   orca.commands.register('swarm-graph.open', async () => (await openCanvas('command')).message)
   orca.commands.register('swarm-graph.refresh', async () => {

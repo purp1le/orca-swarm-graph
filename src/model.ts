@@ -2,6 +2,8 @@
 import type {
   AccountsView,
   BotCard,
+  BotChat,
+  OwnerAsk,
   CollectReport,
   Direction,
   HostTokens,
@@ -20,6 +22,7 @@ import type {
 import { EMPTY_ACCOUNTS } from './collect'
 import { matchSessions, todayOf, todayTotal, type RawSession, type TokenDay } from './tokens'
 import { t } from './i18n'
+import type { RawBotChat } from './sources'
 
 /** Агент из `orca worktree ps --json` (только поля, которые читаем). */
 export type RawAgent = {
@@ -84,6 +87,8 @@ export type RawInput = {
   now: number
   hosts: RawHost[]
   botCards: BotCard[]
+  /** Each bot's chats from `orca bot chats` (this computer); a bot listed here gets its card even without a session. */
+  botChats?: Record<string, RawBotChat[]>
   groups: GroupConfig[]
   direction: Direction
   version: number
@@ -122,6 +127,8 @@ export const EMPTY_SUMMARY: SummaryState = {
   error: null,
   nextAt: null
 }
+
+const STATE_ORDER: Record<NodeState, number> = { waiting: 0, working: 1, done: 2 }
 
 export const OTHER_GROUP_ID = 'other'
 export const BOTS_GROUP_ID = 'bots'
@@ -239,82 +246,135 @@ export function buildSnapshot(input: RawInput): Snapshot {
   const nodes: Built[] = []
   const projects = new Set<string>()
 
+  /** Live sessions in a bot's home: they are the bot's chats, not separate cards. */
+  const homeSessions = new Map<Built, { id: string; title: string; state: NodeState; updatedAt: number | null }[]>()
   for (const host of input.hosts) {
+    // Orca marks a bot's own home with `botHome`; `bot` alone also names the bot that made or took over a workspace.
+    // An older Orca without `botHome`: a folder workspace named after a bot is its home.
+    const knowsHome = host.worktrees.some((w) => w.botHome === true)
     for (const wt of host.worktrees) {
       const project = wt.repo ?? null
-      const isBotHome = Boolean(wt.bot)
+      const isBotHome = Boolean(wt.bot) && (wt.botHome === true || (!knowsHome && wt.botHome == null && String(wt.worktreeId ?? '').startsWith('folder:')))
+      const ownerBot = !isBotHome && wt.bot ? wt.bot : null
       if (project && !isBotHome) projects.add(project)
       const workspaceName = workspaceLabel(wt)
-      // В домашнем пространстве бота ботом считаем одну сессию: его домашний чат.
       const agents = wt.agents ?? []
-      const botAgent = isBotHome
-        ? (agents.find((a) => a.conversationName === wt.bot) ??
-          [...agents].sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))[0])
-        : undefined
-      for (const a of agents) {
-        const session = a.orcaSessionId ?? (a.paneKey ? sessionFromPaneKey(a.paneKey) : null)
-        const idKey = session ?? a.paneKey ?? a.address ?? `${wt.worktreeId}:${nodes.length}`
-        const state = mapState(a.state)
-        const isBot = a === botAgent
-        // Название: задача, если есть, иначе имя пространства (правило владельца).
-        const title = isBot ? (wt.bot as string) : (cleanText(a.taskTitle, 120) ?? workspaceName)
-        const address = a.address ?? null
-        nodes.push({
-          id: `${host.id}|${idKey}`,
-          kind: isBot ? 'bot' : 'agent',
-          role: isBot ? 'bot' : 'single',
-          title,
-          shell: a.agentType ?? 'unknown',
-          shellLabel: shellLabel(a.agentType),
-          state,
-          monitoring: state === 'working' && a.workingMode === 'monitoring',
-          needsYou: state === 'waiting',
-          needsReason: state === 'waiting' ? t('model.waitsAnswer') : null,
-          host: host.id,
-          hostLabel: host.label,
-          project: isBot ? null : project,
-          workspace: workspaceName,
-          groupId: isBot ? BOTS_GROUP_ID : groupOf(project, groups),
-          parentId: null,
-          parentVia: null,
-          task: cleanText(a.taskTitle, 200),
-          chat: cleanText(a.displayName, 120) ?? cleanText(a.conversationName, 120),
-          lastPrompt: cleanText(a.prompt),
-          lastReply: cleanText(a.lastAssistantMessage),
-          tool: a.toolName ?? null,
-          toolInput: cleanText(a.toolInput, 240),
-          stateSince: a.stateStartedAt ?? null,
-          updatedAt: a.updatedAt ?? a.stateStartedAt ?? null,
-          finished: false,
-          tokens: null,
-          tokensToday: null,
-          session,
-          historyId: null,
-          surface: (a.paneKey ?? '').startsWith('structured-agent-session-') ? 'chat' : address?.startsWith('term_') ? 'terminal' : null,
-          dispatchTask: null,
-          open: {
-            host: host.id,
-            workspaceId: host.id === 'local' ? (wt.address?.worktree ?? null) : null,
-            worktreeSelector: wt.address?.worktree ?? null,
-            terminal: address && address.startsWith('term_') ? address : null
-          },
-          _paneKey: a.paneKey ?? null,
-          _session: session,
-          _address: address,
-          _parentPane: a.parentPaneKey ?? null,
-          _workspace: wt.address?.worktree ?? null,
-          _titles: [a.conversationName, a.taskTitle, a.displayName, isBot ? 'Home' : null],
-          _prompt: a.prompt ?? null
-        })
+      if (isBotHome) {
+        // One card per bot: its Home chat is the card, every session in its home is one of its chats.
+        if (agents.length === 0) continue
+        const name = wt.bot as string
+        const main = agents.find((a) => a.conversationName === name) ?? [...agents].sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0))[0]
+        let node = nodes.find((n) => n.kind === 'bot' && n.title === name && n.host === host.id)
+        if (!node) {
+          node = agentNode(host, wt, main, workspaceName, null, true)
+          nodes.push(node)
+          homeSessions.set(node, [])
+        }
+        const live = homeSessions.get(node) ?? []
+        for (const a of agents) {
+          const id = a.orcaSessionId ?? (a.paneKey ? sessionFromPaneKey(a.paneKey) : null) ?? a.paneKey ?? a.address ?? ''
+          live.push({ id, title: cleanText(a.displayName, 120) ?? cleanText(a.conversationName, 120) ?? cleanText(a.taskTitle, 120) ?? '', state: mapState(a.state), updatedAt: a.updatedAt ?? a.stateStartedAt ?? null })
+        }
+        homeSessions.set(node, live)
+        // The card shows the most urgent of its chats.
+        const urgent = [...agents].sort((x, y) => STATE_ORDER[mapState(x.state)] - STATE_ORDER[mapState(y.state)] || (y.updatedAt ?? 0) - (x.updatedAt ?? 0))[0]
+        const st = mapState(urgent.state)
+        if (STATE_ORDER[st] < STATE_ORDER[node.state]) {
+          node.state = st
+          node.needsYou = st === 'waiting'
+          node.needsReason = st === 'waiting' ? t('model.waitsAnswer') : null
+          node.stateSince = urgent.stateStartedAt ?? null
+          node.monitoring = st === 'working' && urgent.workingMode === 'monitoring'
+        }
+        node.updatedAt = Math.max(node.updatedAt ?? 0, ...agents.map((a) => a.updatedAt ?? a.stateStartedAt ?? 0)) || null
+        continue
       }
+      for (const a of agents) nodes.push(agentNode(host, wt, a, workspaceName, ownerBot, false))
     }
   }
 
-  // Бот без открытой сессии в данных `ps` всё равно виден, если у него есть карточки.
-  for (const card of input.botCards) {
-    if (!nodes.some((n) => n.kind === 'bot' && n.title === card.bot)) {
-      nodes.push(botPlaceholder(card.bot))
+  function agentNode(host: RawHost, wt: RawWorktree, a: RawAgent, workspaceName: string, ownerBot: string | null, isBot: boolean): Built {
+    const project = wt.repo ?? null
+    const session = a.orcaSessionId ?? (a.paneKey ? sessionFromPaneKey(a.paneKey) : null)
+    const idKey = session ?? a.paneKey ?? a.address ?? `${wt.worktreeId}:${nodes.length}`
+    const state = mapState(a.state)
+    // Название: задача, если есть, иначе имя пространства (правило владельца).
+    const title = isBot ? (wt.bot as string) : (cleanText(a.taskTitle, 120) ?? workspaceName)
+    const address = a.address ?? null
+    return {
+      id: `${host.id}|${idKey}`,
+      kind: isBot ? 'bot' : 'agent',
+      role: isBot ? 'bot' : 'single',
+      title,
+      shell: a.agentType ?? 'unknown',
+      shellLabel: shellLabel(a.agentType),
+      state,
+      monitoring: state === 'working' && a.workingMode === 'monitoring',
+      needsYou: state === 'waiting',
+      needsReason: state === 'waiting' ? t('model.waitsAnswer') : null,
+      host: host.id,
+      hostLabel: host.label,
+      project: isBot ? null : project,
+      workspace: workspaceName,
+      groupId: isBot ? BOTS_GROUP_ID : groupOf(project, groups),
+      parentId: null,
+      parentVia: null,
+      task: cleanText(a.taskTitle, 200),
+      chat: cleanText(a.displayName, 120) ?? cleanText(a.conversationName, 120),
+      lastPrompt: cleanText(a.prompt),
+      lastReply: cleanText(a.lastAssistantMessage),
+      tool: a.toolName ?? null,
+      toolInput: cleanText(a.toolInput, 240),
+      stateSince: a.stateStartedAt ?? null,
+      updatedAt: a.updatedAt ?? a.stateStartedAt ?? null,
+      finished: false,
+      tokens: null,
+      tokensToday: null,
+      session,
+      historyId: null,
+      surface: (a.paneKey ?? '').startsWith('structured-agent-session-') ? 'chat' : address?.startsWith('term_') ? 'terminal' : null,
+      dispatchTask: null,
+      ...(ownerBot ? { ownerBot } : {}),
+      open: {
+        host: host.id,
+        workspaceId: host.id === 'local' ? (wt.address?.worktree ?? null) : null,
+        worktreeSelector: wt.address?.worktree ?? null,
+        terminal: address && address.startsWith('term_') ? address : null
+      },
+      _paneKey: a.paneKey ?? null,
+      _session: session,
+      _address: address,
+      _parentPane: a.parentPaneKey ?? null,
+      _workspace: wt.address?.worktree ?? null,
+      _titles: [a.conversationName, a.taskTitle, a.displayName, isBot ? 'Home' : null],
+      _prompt: a.prompt ?? null
     }
+  }
+
+  // Бот без открытой сессии в данных `ps` всё равно виден, если у него есть карточки или чаты.
+  const botNames = [...input.botCards.map((c) => c.bot), ...Object.keys(input.botChats ?? {})]
+  for (const name of botNames) {
+    if (!nodes.some((n) => n.kind === 'bot' && n.title === name)) {
+      nodes.push(botPlaceholder(name))
+    }
+  }
+
+  // A bot's chats: what `orca bot chats` lists, with the live state of the sessions open in its home.
+  for (const n of nodes) {
+    if (n.kind !== 'bot') continue
+    const live = homeSessions.get(n) ?? []
+    const listed = n.host === 'local' ? input.botChats?.[n.title] : undefined
+    const chats: BotChat[] = (listed ?? []).map((c) => {
+      const s = live.find((x) => x.id === c.id)
+      return { id: c.id, title: c.title || (c.home ? 'Home' : ''), home: c.home, lastActivityAt: c.lastActivityAt ?? s?.updatedAt ?? null, state: s?.state ?? null }
+    })
+    for (const s of live) {
+      if (!s.id || chats.some((c) => c.id === s.id)) continue
+      chats.push({ id: s.id, title: s.title || n.title, home: s.title === n.title, lastActivityAt: s.updatedAt, state: s.state })
+    }
+    const rank = (c: BotChat) => (c.state ? STATE_ORDER[c.state] : 3)
+    chats.sort((a, b) => rank(a) - rank(b) || Number(b.home) - Number(a.home) || (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0))
+    if (chats.length > 0) n.botChats = chats
   }
 
   // Карточки ботов «Нужен ты» — оранжевая обводка у бота.
@@ -550,6 +610,7 @@ export function buildSnapshot(input: RawInput): Snapshot {
     edges,
     direction: input.direction,
     botCards: input.botCards,
+    asks: ownerAsks(input.botCards),
     projects: [...projects].sort((a, b) => a.localeCompare(b)),
     counts: {
       working: out.filter((n) => n.state === 'working' && !n.service).length,
@@ -618,7 +679,30 @@ function botPlaceholder(name: string): Built {
   }
 }
 
-const STATE_ORDER: Record<NodeState, number> = { waiting: 0, working: 1, done: 2 }
+
+/**
+ * Every open question of every bot, one entry per decision (an item with two questions gives two), oldest first:
+ * the one that waits longest is on top. A Needs-you comment without questions is one entry with no options.
+ */
+export function ownerAsks(cards: BotCard[]): OwnerAsk[] {
+  const out: OwnerAsk[] = []
+  for (const c of cards) {
+    if (c.status !== 'needs_you') continue
+    const ask = c.ask
+    const since = ask?.at ?? c.updatedAt
+    const base = { bot: c.bot, number: c.number, title: c.title, since, chatId: c.chatId ?? null }
+    const decisions = ask?.decisions ?? []
+    if (decisions.length === 0) {
+      const question = ask ? (ask.context ?? ask.text) : (c.question ?? c.title)
+      out.push({ ...base, id: `${c.bot}#${c.number}#0`, question, context: null, options: [], multi: false, index: 1, of: 1 })
+      continue
+    }
+    decisions.forEach((d, i) =>
+      out.push({ ...base, id: `${c.bot}#${c.number}#${i}`, question: d.question, context: ask?.context ?? null, options: d.options, multi: d.multi, index: i + 1, of: decisions.length })
+    )
+  }
+  return out.sort((a, b) => (a.since ?? Infinity) - (b.since ?? Infinity) || a.bot.localeCompare(b.bot) || a.number - b.number || a.index - b.index)
+}
 
 export function compareNodes(a: SwarmNode, b: SwarmNode): number {
   if (a.needsYou !== b.needsYou) return a.needsYou ? -1 : 1

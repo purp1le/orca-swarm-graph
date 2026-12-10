@@ -7,7 +7,7 @@ import { DEMO_PROJECT, foldCards, type StoreRecord, type StoredCard } from './ca
 import { accountsView, buildReport } from './collect'
 import { getLang } from './i18n'
 import { buildSnapshot, OTHER_GROUP_ID, type RawDispatch, type RawWorktree } from './model'
-import type { Card, CollectReport, ImgRef, Snapshot } from './protocol'
+import type { BotCard, Card, CollectReport, ImgRef, Snapshot } from './protocol'
 import { parseLimits } from './sources'
 import type { RawSession, TokenDay } from './tokens'
 
@@ -39,6 +39,37 @@ function worktrees(now: number): { local: RawWorktree[]; remote: RawWorktree[] }
           conversationName: 'Planner',
           lastAssistantMessage: L('Posted the release checklist as a card.', 'Принёс чек-лист релиза карточкой.'),
           stateStartedAt: now - 40 * MIN
+        },
+        {
+          // A run of the bot's automation: one more chat of the same bot, not one more bot.
+          paneKey: 'structured-agent-session-demo-planner-run3:p',
+          address: 'orca_session_id:demo-planner-run3',
+          orcaSessionId: 'demo-planner-run3',
+          state: 'working',
+          agentType: 'claude',
+          conversationName: L('Nightly triage run 3', 'Ночной разбор run 3'),
+          stateStartedAt: now - 6 * MIN,
+          updatedAt: now - MIN
+        }
+      ]
+    },
+    {
+      // A workspace the bot made for a worker: Orca names the bot on it, but it is not the bot's home.
+      worktreeId: 'demo:api-changelog',
+      repo: 'atlas-api',
+      displayName: 'changelog',
+      bot: 'Planner',
+      status: 'inactive',
+      address: { worktree: 'demo:api-changelog' },
+      agents: [
+        {
+          paneKey: 'structured-agent-session-demo-changelog:p',
+          address: 'orca_session_id:demo-changelog',
+          orcaSessionId: 'demo-changelog',
+          state: 'done',
+          agentType: 'claude',
+          taskTitle: L('Changelog draft for 2.4', 'Черновик изменений 2.4'),
+          stateStartedAt: now - 3 * HOUR
         }
       ]
     },
@@ -215,6 +246,75 @@ export function demoRaw(now: number): { worktrees: { local: RawWorktree[]; remot
   return { worktrees: worktrees(now), sessions: sessions(now) }
 }
 
+/** Made-up bot items: two waiting for the owner (one with two questions), one waiting on something else. */
+export function demoBotCards(now: number): BotCard[] {
+  return [
+    {
+      bot: 'Planner',
+      number: 7,
+      title: L('Release 2.4 checklist', 'Чек-лист релиза 2.4'),
+      status: 'needs_you',
+      question: L('Ship on Thursday?', 'Выпускаем в четверг?'),
+      updatedAt: now - 30 * MIN,
+      chatId: 'demo-planner',
+      ask: {
+        eventId: 'e-demo-7',
+        text: '',
+        context: L(
+          'The load test passed at 2k rps; docs search is still behind a flag.\n<b>Tags in a bot’s text stay text.</b>',
+          'Нагрузочный тест прошёл на 2k rps; поиск по документации пока за флагом.\n<b>Теги в тексте бота остаются текстом.</b>'
+        ),
+        decisions: [
+          {
+            question: L('Ship 2.4 on Thursday?', 'Выпускаем 2.4 в четверг?'),
+            options: [
+              { label: L('Ship Thursday', 'Выпускаем в четверг'), detail: null, recommended: true },
+              { label: L('Wait a week', 'Ждём неделю'), detail: L('docs search goes in too', 'войдёт и поиск'), recommended: false }
+            ],
+            multi: false
+          },
+          {
+            question: L('Turn docs search on for everyone?', 'Включить поиск по документации всем?'),
+            options: [
+              { label: L('Yes', 'Да'), detail: null, recommended: false },
+              { label: L('Only for beta', 'Только бета'), detail: null, recommended: true }
+            ],
+            multi: false
+          }
+        ],
+        at: now - 2 * HOUR
+      }
+    },
+    {
+      bot: 'Scout',
+      number: 9,
+      title: L('Competitor pricing', 'Цены конкурентов'),
+      status: 'needs_you',
+      question: L('Which markets to compare?', 'Какие рынки сравнить?'),
+      updatedAt: now - 20 * MIN,
+      chatId: 'demo-scout',
+      ask: {
+        eventId: 'e-demo-9',
+        text: '',
+        context: L('Three public price pages found; two more need a sign-in.', 'Нашёл три открытые страницы цен; ещё две — только после входа.'),
+        decisions: [
+          {
+            question: L('Which markets to compare?', 'Какие рынки сравнить?'),
+            options: [
+              { label: 'EU', detail: null, recommended: true },
+              { label: 'US', detail: null, recommended: false },
+              { label: L('Asia', 'Азия'), detail: null, recommended: false }
+            ],
+            multi: true
+          }
+        ],
+        at: now - 20 * MIN
+      }
+    },
+    { bot: 'Planner', number: 6, title: L('Changelog draft', 'Черновик списка изменений'), status: 'waiting', question: null, updatedAt: now - 2 * HOUR }
+  ]
+}
+
 /** A demo snapshot built by the same code as the real one. */
 export function demoSnapshot(now: number): Snapshot {
   const wt = worktrees(now)
@@ -230,10 +330,15 @@ export function demoSnapshot(now: number): Snapshot {
       { id: 'local', label: here, ok: true, error: null, at: now, worktrees: wt.local, dispatches: [], runCoordinators: {} },
       { id: DEMO_SERVER, label: DEMO_SERVER, ok: true, error: null, at: now, worktrees: wt.remote, dispatches: DISPATCHES, runCoordinators: { run_demo: 'term_demo_orch' } }
     ],
-    botCards: [
-      { bot: 'Planner', number: 7, title: L('Release 2.4 checklist', 'Чек-лист релиза 2.4'), status: 'needs_you', question: L('Ship on Thursday?', 'Выпускаем в четверг?'), updatedAt: now - 30 * MIN },
-      { bot: 'Planner', number: 6, title: L('Changelog draft', 'Черновик списка изменений'), status: 'waiting', question: null, updatedAt: now - 2 * HOUR }
-    ],
+    botCards: demoBotCards(now),
+    botChats: {
+      Planner: [
+        { id: 'demo-planner', title: 'Home', home: true, lastActivityAt: now - 40 * MIN },
+        { id: 'demo-planner-run3', title: L('Nightly triage run 3', 'Ночной разбор run 3'), home: false, lastActivityAt: now - MIN },
+        { id: 'demo-planner-run2', title: L('Nightly triage run 2', 'Ночной разбор run 2'), home: false, lastActivityAt: now - 25 * HOUR }
+      ],
+      Scout: [{ id: 'demo-scout', title: 'Home', home: true, lastActivityAt: now - 3 * HOUR }]
+    },
     groups: [
       { id: 'g-app', name: L('App', 'Приложение'), projects: ['atlas-app'] },
       { id: 'g-api', name: 'API', projects: ['atlas-api'] },

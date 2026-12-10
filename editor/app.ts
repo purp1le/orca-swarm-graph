@@ -12,13 +12,14 @@ import { installLimitCost } from './limitcost'
 import { installMarks } from './marks'
 import { installAddonBEditor } from './addonb'
 import { CLEANUP_ICON, createCleanup } from './cleanup'
+import { ASKS_CSS, createAsks } from './asks'
 import { t } from '../src/i18n'
 import { esc, fmtClock, fmtDuration, fmtTokens, limitLine, limitWorst, stateLabel, statusLabel } from './format'
 
 /** Builds the canvas. Called once the worker told the interface language (see main.ts). */
 export function startApp(): void {
   const style = document.createElement('style')
-  style.textContent = CSS
+  style.textContent = CSS + ASKS_CSS
   document.head.append(style)
   document.title = 'SWARM GRAPH'
 
@@ -94,6 +95,7 @@ export function startApp(): void {
       <aside class="reader" id="reader" aria-label="${t('ui.readerLabel')}"></aside>
     </main>
     <main class="shows" id="shows" hidden></main>
+    <main class="asks" id="asks" hidden aria-label="${t('ui.v.asks')}"></main>
     <div class="toast" id="toast"></div>
     <div class="modal-bg" id="modal"></div>
     <div class="panes" id="panes" hidden>
@@ -132,6 +134,8 @@ export function startApp(): void {
       const s = await orca.plugin.request('swarm.snapshot', { fresh, watching: document.visibilityState !== 'hidden' })
       snap = s
       render()
+      asks.refresh()
+      renderViews()
       reader.refresh()
     } catch (e) {
       $('empty').textContent = t('err.workerNoAnswer', { message: (e as Error).message })
@@ -148,7 +152,7 @@ export function startApp(): void {
   // например {"focus":"needs"} — сразу показать сжатую карточку первого, кто ждёт владельца.
   // {"focus":"server"} — первая работающая сессия на сервере; {"focus":"renames"} — журнал переименований.
   type Focus = 'needs' | 'working' | 'server' | 'bot' | 'renames' | 'usage' | 'direction'
-  // {"view":"feed"|"desk"|"pipe"} — открыть вид среды показов; {"view":"pipe","step":"<id>"} — с выбранным шагом.
+  // {"view":"asks"} — the bots' questions. {"view":"feed"|"desk"|"pipe"} — открыть вид среды показов; {"view":"pipe","step":"<id>"} — с выбранным шагом.
   let focusWanted: Focus | null = null
   void orca.document
     ?.get()
@@ -163,6 +167,7 @@ export function startApp(): void {
           if (step) shows.pickStep(step)
           setView(v)
         }
+        if (v === 'asks') setView('asks')
         if (snap) render()
       } catch {
         // Пустой или не JSON — просто холст.
@@ -193,14 +198,23 @@ export function startApp(): void {
 
   // ---------- среда показов: вкладки рядом с холстом ----------
 
-  type ViewId = 'canvas' | ShowsView
+  type ViewId = 'canvas' | ShowsView | 'asks'
   const VIEWS: { id: ViewId; title: string; tip: string }[] = [
     { id: 'canvas', title: t('ui.v.canvas'), tip: t('ui.v.canvasTip') },
+    { id: 'asks', title: t('ui.v.asks'), tip: t('ui.v.asksTip') },
     { id: 'feed', title: t('ui.v.feed'), tip: t('ui.v.feedTip') },
     { id: 'desk', title: t('ui.v.desk'), tip: t('ui.v.deskTip') },
     { id: 'pipe', title: t('ui.v.pipe'), tip: t('ui.v.pipeTip') }
   ]
   let activeView: ViewId = 'canvas'
+  // Every question the bots wait for (editor/asks.ts).
+  const asks = createAsks({ root: $('asks'), snap: () => snap, toast: (msg, bad, ms) => toast(msg, bad, ms) })
+  // The panel asks to show the list: the open canvas listens, a canvas that is only opening takes it.
+  orca.plugin.on('swarm.view', ({ view }) => view === 'asks' && setView('asks'))
+  void orca.plugin
+    .request('swarm.pendingView', {})
+    .then((r) => r.view === 'asks' && setView('asks'))
+    .catch(() => undefined)
   const shows = createShows({
     root: $('shows'),
     toast: (t, bad, ms) => toast(t, bad, ms),
@@ -220,20 +234,31 @@ export function startApp(): void {
   installMarks({ root: $('shows'), toast: (msg, bad, ms) => toast(msg, bad, ms) })
   function renderViews(): void {
     const waiting = shows.waiting()
-    $('views').innerHTML = VIEWS.map(
-      (v) =>
-        `<button class="vtab${activeView === v.id ? ' on' : ''}${v.id === 'desk' && waiting ? ' attn' : ''}" data-view="${v.id}" title="${esc(v.id === 'desk' && waiting ? `${v.tip}. ${t('ui.waitingN', { n: waiting })}` : v.tip)}" aria-pressed="${activeView === v.id}">${esc(v.title)}</button>`
-    ).join('')
+    const asked = asks.count()
+    $('views').innerHTML = VIEWS.map((v) => {
+      const attn = (v.id === 'desk' && waiting) || (v.id === 'asks' && asked)
+      const tip = v.id === 'desk' && waiting ? `${v.tip}. ${t('ui.waitingN', { n: waiting })}` : v.id === 'asks' && asked ? `${v.tip}. ${t('ask.count', { n: asked })}` : v.tip
+      const count = v.id === 'asks' && asked ? `<i class="vcount">${asked}</i>` : ''
+      return `<button class="vtab${activeView === v.id ? ' on' : ''}${attn && v.id !== 'asks' ? ' attn' : ''}" data-view="${v.id}" title="${esc(tip)}" aria-pressed="${activeView === v.id}">${esc(v.title)}${count}</button>`
+    }).join('')
   }
   function setView(v: ViewId): void {
     activeView = v
-    app.classList.toggle('on-shows', v !== 'canvas')
-    if (v === 'canvas') {
-      shows.hide()
-      if (snap) render()
-    } else {
+    app.classList.toggle('on-shows', v !== 'canvas' && v !== 'asks')
+    app.classList.toggle('on-asks', v === 'asks')
+    if (v === 'asks') {
       hidePop(true)
-      shows.show(v)
+      shows.hide()
+      asks.show()
+    } else {
+      asks.hide()
+      if (v === 'canvas') {
+        shows.hide()
+        if (snap) render()
+      } else {
+        hidePop(true)
+        shows.show(v)
+      }
     }
     renderViews()
   }
@@ -514,9 +539,15 @@ export function startApp(): void {
     const icon = n.shell === 'unknown' ? '' : `<span class="shellic" title="${esc(shellName)}">${shellIcon(n.shell, shellName, esc)}</span>`
     const cards = n.session ? shows.countBySession(n.session) : 0
     const cardsHtml = cards ? `<span class="ncards" title="${esc(t('ui.node.cards', { n: cards }))}">${ICON_CARDS}${cards}</span>` : ''
+    // A bot: how many chats it has (Home and automation runs) and how many questions wait for the owner.
+    const botAsks = n.kind === 'bot' && snap ? snap.asks.filter((a) => a.bot === n.title).length : 0
+    const botMeta =
+      n.kind === 'bot'
+        ? `${n.botChats && n.botChats.length > 1 ? `<span class="bmeta" title="${esc(n.botChats.map((c) => c.title).join('\n'))}">${esc(t('bc.count', { n: n.botChats.length }))}</span>` : ''}${botAsks ? `<span class="bmeta attn" title="${esc(t('bc.questions'))}">${esc(t('ask.count', { n: botAsks }))}</span>` : ''}`
+        : ''
     return `<div class="ntop"><span class="mark"></span><span class="state">${esc(label)}</span>${role ? `<span class="role">${role}</span>` : ''}<span class="host">${esc(n.hostLabel || '—')}</span>${icon}</div>
       <div class="ntitle" title="${esc(n.title)}">${esc(n.title)}</div>
-      <div class="nmeta">${ws ? `<span class="ws" title="${esc(ws)}">${esc(ws)}</span>` : ''}${cardsHtml}${tok ? `<span class="ntok" title="${esc(t('ui.node.tokToday'))}">${tok}</span>` : ''}<span class="since" data-since="${n.stateSince ?? ''}"></span></div>`
+      <div class="nmeta">${ws ? `<span class="ws" title="${esc(ws)}">${esc(ws)}</span>` : ''}${botMeta}${cardsHtml}${tok ? `<span class="ntok" title="${esc(t('ui.node.tokToday'))}">${tok}</span>` : ''}<span class="since" data-since="${n.stateSince ?? ''}"></span></div>`
   }
 
   function renderNodes(s: Snapshot, l: Layout): void {
@@ -594,6 +625,12 @@ export function startApp(): void {
     if (n.lastReply) rows.push(row(t('ui.pop.lastReply'), esc(n.lastReply)))
     if (n.tool && n.state !== 'done') rows.push(row(t('ui.pop.tool'), `<code>${esc(n.tool)}</code>${n.toolInput ? ` ${esc(n.toolInput)}` : ''}`))
     rows.push(row(t('ui.pop.tokens'), tokensHtml(n)))
+    if (n.ownerBot) rows.push(row(t('bc.ownerBot'), esc(n.ownerBot)))
+    if (n.kind === 'bot' && n.botChats?.length) rows.push(row(t('bc.chats'), botChatsHtml(n)))
+    if (n.kind === 'bot' && snap) {
+      const mine = snap.asks.filter((a) => a.bot === n.title)
+      if (mine.length > 0) rows.push(row(t('bc.questions'), `<button class="link" data-asks="1">${esc(t('ask.count', { n: mine.length }))}</button>`))
+    }
     if (n.kind === 'bot' && snap) {
       const cards = snap.botCards.filter((c) => c.bot === n.title)
       if (cards.length > 0) {
@@ -633,6 +670,21 @@ export function startApp(): void {
   }
 
   const row = (k: string, v: string) => `<div><dt>${k}</dt><dd>${v}</dd></div>`
+
+  /** A bot's chats: name, state of a running one, when it was last active; a click opens the chat in Orca. */
+  function botChatsHtml(n: SwarmNode): string {
+    const chats = n.botChats ?? []
+    const now = Date.now()
+    const shown = chats.slice(0, 8)
+    const lines = shown.map((c) => {
+      const name = c.home ? `${t('bc.home')}${c.title && c.title !== 'Home' && c.title !== n.title ? ` · ${c.title}` : ''}` : c.title || '—'
+      const st = c.state && c.state !== 'done' ? ` · <span class="${c.state === 'waiting' ? 'attn' : ''}">${esc(t(c.state === 'waiting' ? 'bc.st.waiting' : 'bc.st.working'))}</span>` : ''
+      const when = c.lastActivityAt ? ` · ${esc(t('bc.active', { ago: fmtDuration(Math.max(0, now - c.lastActivityAt)) }))}` : ''
+      return `<button class="link" data-chat="${esc(c.id)}" title="${esc(t('bc.open'))}">${esc(name)}</button>${st}<span class="muted">${when}</span>`
+    })
+    if (chats.length > shown.length) lines.push(`<span class="muted">${esc(t('bc.more', { n: chats.length - shown.length }))}</span>`)
+    return lines.join('<br>')
+  }
 
   function tokensHtml(n: SwarmNode): string {
     if (n.tokens === null) {
@@ -762,6 +814,13 @@ export function startApp(): void {
     }
     const id = pop.dataset.node
     if (!id) return
+    if (el.closest('[data-asks]')) return setView('asks')
+    const chat = el.closest<HTMLElement>('[data-chat]')
+    if (chat) {
+      const n = snap?.nodes.find((x) => x.id === id)
+      if (n) void openBotChat(n.title, chat.dataset.chat ?? null)
+      return
+    }
     if (el.closest('[data-read]')) return openReader(id)
     if (el.closest('[data-cards]')) {
       const n = snap?.nodes.find((x) => x.id === id)
@@ -807,9 +866,21 @@ export function startApp(): void {
     showPop(n, true)
   }
 
-  async function openNode(id: string): Promise<void> {
+  async function openBotChat(bot: string, chatId: string | null): Promise<void> {
     toast(t('ui.opening'), false)
+    try {
+      const r = await orca.plugin.request('swarm.openBotChat', { bot, chatId })
+      toast(r.message, !r.ok, r.ok ? 3000 : 8000)
+    } catch (e) {
+      toast(t('w.openFailed', { message: (e as Error).message }), true)
+    }
+  }
+
+  async function openNode(id: string): Promise<void> {
     const n = snap?.nodes.find((x) => x.id === id)
+    // A bot opens in its home with its Home chat (a bot without a session in `ps` has no workspace of its own on the node).
+    if (n?.kind === 'bot' && n.host === 'local') return openBotChat(n.title, n.botChats?.find((c) => c.home)?.id ?? n.botChats?.[0]?.id ?? null)
+    toast(t('ui.opening'), false)
     try {
       const r = await orca.plugin.request('swarm.open', { nodeId: id })
       toast(r.message, !r.ok, r.ok && n?.host === 'local' ? 3000 : 14_000)

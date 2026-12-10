@@ -71,6 +71,7 @@ export function demoSnapshot(now = demoNow()): Snapshot {
     edges: [],
     direction: { source: 'plan-file', sourceLabel: '', summary: null, plans: [], error: null, at: null },
     botCards: [],
+    asks: [],
     projects: ['Atlas', 'Beacon'],
     counts: { working: 3, waiting: 1, finished: 1, total: nodes.length },
     dropped: 0,

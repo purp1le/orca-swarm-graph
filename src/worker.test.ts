@@ -50,7 +50,7 @@ test('снимок: ноутбук и сервер, недоступный mini 
   assert.equal(s.direction.source, 'plan-file')
   // Только команды чтения.
   const heads = new Set(calls.map((a) => `${a[0]} ${a[1]}`))
-  for (const h of heads) assert.ok(['worktree ps', 'environment list', 'bot list', 'bot item', 'orchestration worker-list', 'orchestration run-show', 'orchestration inbox', 'terminal list', 'account list', 'plugin dev'].includes(h), h)
+  for (const h of heads) assert.ok(['worktree ps', 'environment list', 'bot list', 'bot item', 'bot chats', 'orchestration worker-list', 'orchestration run-show', 'orchestration inbox', 'terminal list', 'account list', 'plugin dev'].includes(h), h)
   assert.ok(worker.posts.some((p) => p.event === 'swarm.changed'))
   assert.deepEqual(s.limits.map((l) => l.label), ['Claude', 'Codex'], 'лимиты подписок в снимке')
   // Обрамление одно (полоса сверху): выбора варианта ни в снимке, ни в настройках нет.

@@ -64,6 +64,13 @@ On the canvas the mouse wheel zooms toward the cursor; drag to move.
   "who started whom" (orchestrators and their workers) and Orca mail between agents. Click a node for its details and
   a read-only view of the conversation; **Open** jumps to the session in Orca.
 - **Feed.** Cards from agents in time order, with images, filters by project and type.
+- **Waiting for you.** Every question and approval your Orca bots wait for, from all bots in one list (a tab next to
+  the canvas; the side panel shows the count and opens it): bot, item, how long it waits, the question, its context
+  (folded) and the quick replies with the recommended one marked. Orca lets only the owner answer a bot's item, in Orca
+  itself, so **Answer in Orca** opens the bot's chat with that item; once answered, the question leaves the list.
+- **Bots.** One card per bot. Its chats — the Home chat and automation runs — are listed inside the card with their
+  names and last activity; the card shows the most urgent of them. Workspaces a bot made for workers are ordinary
+  nodes in their project.
 - **Decision desk.** One decision at a time: ← → choose, Enter accept, C your own answer. The answer is recorded word for
   word and mailed back to the agent through Orca.
 - **Pipeline passport.** Steps of a project's pipeline from "step" cards and, optionally, from a Markdown file in the
@@ -182,10 +189,10 @@ silent; nothing else sends notifications), `storage:own`, `settings:own`, and th
 **It also runs the `orca` CLI from its code**, which reaches further than the access list above. Every command goes
 through an allow-list in [`src/sources.ts`](src/sources.ts); anything else is refused:
 
-- read only: `worktree ps`, `environment list`, `bot list`, `bot item list`, `orchestration worker-list`, `orchestration run-show`,
+- read only: `worktree ps`, `environment list`, `bot list`, `bot item list`, `bot item show`, `bot chats`, `orchestration worker-list`, `orchestration run-show`,
   `orchestration inbox`, `orchestration task-list` (a worker's task and report), `terminal list`, `account list` (limit
   percentages; addresses are dropped), `agent read`, `agent list`, `search`, `workspace cleanup preview`;
-- open a session on click: `worktree activate`, `terminal switch`;
+- open a session on click: `worktree activate`, `terminal switch`, `bot chats open <chat> --bot <name> --focus` (a bot's chat);
 - rename (display names only): `worktree set --display-name`, `chat rename`, `terminal rename`;
 - `agent launch` only as `--agent claude --surface terminal --model …` (the summary session, off by default);
 - `terminal close` only by a tab handle (the summary tab, or tabs you confirmed in a subscription switch);

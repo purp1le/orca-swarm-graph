@@ -25,6 +25,57 @@ export type BotCard = {
   status: string
   question: string | null
   updatedAt: number | null
+  /** Needs you: what the bot asks, as Orca stores it on the item (only for `needs_you`). */
+  ask?: BotAskRaw | null
+  /** The bot's chat that owns the item (`orca bot chats open` takes it). */
+  chatId?: string | null
+}
+
+/** One decision in a Needs-you comment: a question line and its quick replies. */
+export type AskOption = { label: string; detail: string | null; recommended: boolean }
+export type AskDecision = { question: string; options: AskOption[]; multi: boolean }
+
+/** A Needs-you comment of a bot item as read from `orca bot item list`. */
+export type BotAskRaw = {
+  /** Orca's event id of the comment (a new comment — a new id). */
+  eventId: string | null
+  /** The whole comment: context and the questions under it. */
+  text: string
+  /** The context above the questions (the comment without its question lines). */
+  context: string | null
+  decisions: AskDecision[]
+  /** When the bot asked (the comment's time); null — unknown. */
+  at: number | null
+}
+
+/** One open question to the owner: a bot item in Needs you, one entry per decision. */
+export type OwnerAsk = {
+  /** `<bot>#<item>#<decision index>`. */
+  id: string
+  bot: string
+  number: number
+  /** The item's title. */
+  title: string
+  question: string
+  context: string | null
+  options: AskOption[]
+  multi: boolean
+  /** Position of this question on its item (1-based) and how many the item has. */
+  index: number
+  of: number
+  /** Since when it waits (the comment's time, else the item's last activity). */
+  since: number | null
+  chatId: string | null
+}
+
+/** One chat of a bot: its Home chat or an automation run. */
+export type BotChat = {
+  id: string
+  title: string
+  home: boolean
+  lastActivityAt: number | null
+  /** Live state from `worktree ps` when the chat has a session open; null — not running now. */
+  state: NodeState | null
 }
 
 export type SwarmNode = {
@@ -73,6 +124,10 @@ export type SwarmNode = {
   /** Поручение Orca, которое ведёт эта сессия (закроется при остановке). */
   dispatchTask: string | null
   open: OpenTarget
+  /** A bot: its chats (Home and automation runs), most urgent and newest first. */
+  botChats?: BotChat[]
+  /** An agent in a workspace a bot made or took over: that bot's name. */
+  ownerBot?: string | null
   /** Токены сессии по истории Orca (только этот компьютер); null — данных нет. */
   tokens: number | null
   /** Сколько из них за сегодня; null — неизвестно. */
@@ -184,6 +239,8 @@ export type Snapshot = {
   edges: SwarmEdge[]
   direction: Direction
   botCards: BotCard[]
+  /** Open questions of all bots to the owner, oldest first. */
+  asks: OwnerAsk[]
   /** Все проекты, что встретились, для настройки групп. */
   projects: string[]
   counts: { working: number; waiting: number; finished: number; total: number }
@@ -443,6 +500,14 @@ declare module 'orca' {
     'swarm.snapshot': { input: { fresh?: boolean; watching?: boolean }; output: Snapshot }
     /** Открыть сессию узла в Orca. */
     'swarm.open': { input: { nodeId: string }; output: OpenResult }
+    /** Open a bot's chat in Orca (its home folder, then the chat's tab). */
+    'swarm.openBotChat': { input: { bot: string; chatId: string | null }; output: OpenResult }
+    /** Open in Orca the bot chat that owns the item of a question, so the owner answers it there. */
+    'swarm.openAsk': { input: { askId: string }; output: OpenResult }
+    /** From the panel: open the canvas on one of its views. */
+    'swarm.showView': { input: { view: 'asks' }; output: OpenResult }
+    /** The canvas, when it opens, takes the view it was asked to show. */
+    'swarm.pendingView': { input: Record<string, never>; output: { view: 'asks' | null } }
     /** Открыть холст на всю ширину (вкладка редактора). */
     'swarm.openCanvas': { input: Record<string, never>; output: OpenResult }
     /** Сохранить группы владельца. */
@@ -493,6 +558,8 @@ declare module 'orca' {
   interface PluginPanelEvents {
     /** Показать переписку сессии в открытом холсте. */
     'swarm.read': { nodeId: string }
+    /** Show a view of the open canvas (the owner's questions). */
+    'swarm.view': { view: 'asks' }
     /** Снимок обновился; открытые виды перечитывают его. */
     'swarm.changed': { version: number; at: number }
     /** Пришли новые карточки или ответ. */
