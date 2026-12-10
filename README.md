@@ -66,8 +66,10 @@ On the canvas the mouse wheel zooms toward the cursor; drag to move.
 - **Feed.** Cards from agents in time order, with images, filters by project and type.
 - **Waiting for you.** Every question and approval your Orca bots wait for, from all bots in one list (a tab next to
   the canvas; the side panel shows the count and opens it): bot, item, how long it waits, the question, its context
-  (folded) and the quick replies with the recommended one marked. Orca lets only the owner answer a bot's item, in Orca
-  itself, so **Answer in Orca** opens the bot's chat with that item; once answered, the question leaves the list.
+  (folded) and the quick replies with the recommended one marked. Answer right there: pick a reply (a short
+  confirmation in the same card) or write your own words and press **Send**. The answer goes into the bot's chat that
+  owns the item as your own message; the bot records it on the item and goes on, and the question leaves the list.
+  **Open in Orca** stays as a fallback.
 - **Bots.** One card per bot. Its chats — the Home chat and automation runs — are listed inside the card with their
   names and last activity; the card shows the most urgent of them. Workspaces a bot made for workers are ordinary
   nodes in their project.
@@ -198,7 +200,9 @@ through an allow-list in [`src/sources.ts`](src/sources.ts); anything else is re
 - `terminal close` only by a tab handle (the summary tab, or tabs you confirmed in a subscription switch);
 - `account select` only inside a confirmed subscription switch;
 - `orchestration send` only as `--from swarm-graph --type handoff`: your answer to an agent's card, or your marks on its
-  images, sent when you press the button;
+  images, sent when you press the button (to a bot also with `--chat`, when its chat does not take your answer);
+- `agent send --id <chat> --text <answer>` only for your answer to a bot's question, sent when you press **Send** in
+  *Waiting for you*;
 - `worktree rm` only as `--worktree identity:…` with no other flags (no `--force`), only inside a cleanup you confirmed,
   after every rule is checked again;
 - `plugin dev request local.swarm-graph` with fixed requests to collectors: `swarm.collect`, `swarm.cardsPull`,

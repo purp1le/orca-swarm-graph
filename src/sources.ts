@@ -119,6 +119,20 @@ export async function withMailSend<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+let agentSendArmed = false
+/**
+ * A message into a bot's chat goes only this way: the owner's answer to a bot's question, sent from the
+ * “Waiting for you” list when they press Send. It lands in the chat that owns the item, as their own message would.
+ */
+export async function withAgentSend<T>(fn: () => Promise<T>): Promise<T> {
+  agentSendArmed = true
+  try {
+    return await fn()
+  } finally {
+    agentSendArmed = false
+  }
+}
+
 export function assertAllowed(args: string[]): void {
   // Workspace cleanup has its own allow-list (src/cleanup-allow.ts).
   if (cleanupAllowed(args)) return
@@ -131,8 +145,15 @@ export function assertAllowed(args: string[]): void {
   }
   if (args[0] === 'orchestration' && args[1] === 'send') {
     if (!mailArmed) throw new Error('mail to an agent is only the owner\'s answer to a card or their marks on its images')
-    const v = flagValues('orchestration send', args, new Set(['--from', '--to', '--type', '--subject', '--body', '--environment']))
+    const v = flagValues('orchestration send', args, new Set(['--from', '--to', '--type', '--subject', '--body', '--environment', '--chat']))
     if (v.get('--from') !== 'swarm-graph' || v.get('--type') !== 'handoff' || !v.get('--to')) throw new Error('orchestration send only as the owner\'s answer: --from swarm-graph --type handoff --to …')
+    if (v.has('--chat') && !v.get('--to')?.startsWith('bot:')) throw new Error('--chat only with --to bot:<name>')
+    return
+  }
+  if (args[0] === 'agent' && args[1] === 'send') {
+    if (!agentSendArmed) throw new Error('command not allowed: agent send (only the owner\'s answer to a bot\'s question, from the list)')
+    const v = flagValues('agent send', args, new Set(['--id', '--text']))
+    if (!/^(orca_session_id:)?[0-9a-f-]{8,64}$/.test(v.get('--id') ?? '') || !v.get('--text')) throw new Error('agent send only as --id <chat session> --text <answer>')
     return
   }
   if (args[0] === 'search') {

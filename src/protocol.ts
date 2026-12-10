@@ -66,7 +66,14 @@ export type OwnerAsk = {
   /** Since when it waits (the comment's time, else the item's last activity). */
   since: number | null
   chatId: string | null
+  /** Orca's event id of the Needs-you comment: a new comment is a new question. */
+  eventId: string | null
+  /** The owner answered it from the list; it stays until the bot records the answer and Orca closes the question. */
+  sent?: AskSent | null
 }
+
+/** An answer the owner sent from the list: when, the words, and how it went to the bot. */
+export type AskSent = { at: number; answer: string; via: 'chat' | 'mail' }
 
 /** One chat of a bot: its Home chat or an automation run. */
 export type BotChat = {
@@ -504,6 +511,8 @@ declare module 'orca' {
     'swarm.openBotChat': { input: { bot: string; chatId: string | null }; output: OpenResult }
     /** Open in Orca the bot chat that owns the item of a question, so the owner answers it there. */
     'swarm.openAsk': { input: { askId: string }; output: OpenResult }
+    /** The owner's answer to a bot's question, sent from the list into the bot's chat that owns the item. */
+    'swarm.answerAsk': { input: { askId: string; eventId: string | null; answer: string }; output: OpenResult & { sent: AskSent | null } }
     /** From the panel: open the canvas on one of its views. */
     'swarm.showView': { input: { view: 'asks' }; output: OpenResult }
     /** The canvas, when it opens, takes the view it was asked to show. */

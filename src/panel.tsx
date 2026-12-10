@@ -117,7 +117,8 @@ export default function Panel() {
   const needsAll = s.nodes.filter((n) => n.needsYou).length
   const stuckAll = s.nodes.filter((n) => n.stuck).length
   const lost = s.hosts.filter((h) => !h.ok)
-  const asks = s.asks?.length ?? 0
+  const open = (s.asks ?? []).filter((a) => !a.sent)
+  const asks = open.length
   return (
     <Stack gap="md">
       <Row justify="between" align="center" gap="xs">
@@ -142,7 +143,7 @@ export default function Panel() {
                 {t('ask.panel')} · {asks}
               </Text>
               <Text size="sm" muted truncate>
-                {s.asks[0].bot} · {s.asks[0].question}
+                {open[0].bot} · {open[0].question}
               </Text>
             </Stack>
             <Button variant="outline" size="sm" tooltip={t('ask.panelTip')} onPress={showAsks}>

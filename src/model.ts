@@ -690,7 +690,7 @@ export function ownerAsks(cards: BotCard[]): OwnerAsk[] {
     if (c.status !== 'needs_you') continue
     const ask = c.ask
     const since = ask?.at ?? c.updatedAt
-    const base = { bot: c.bot, number: c.number, title: c.title, since, chatId: c.chatId ?? null }
+    const base = { bot: c.bot, number: c.number, title: c.title, since, chatId: c.chatId ?? null, eventId: ask?.eventId ?? null }
     const decisions = ask?.decisions ?? []
     if (decisions.length === 0) {
       const question = ask ? (ask.context ?? ask.text) : (c.question ?? c.title)

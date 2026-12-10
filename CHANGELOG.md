@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.5 — 2026-12-10
+
+- *Waiting for you*: answer a bot's question right in the list. Pick a quick reply (a short confirmation appears in the
+  same card: Send or Cancel) or write your own words and press **Send** (Ctrl+Enter). An item with several questions
+  is answered question by question, and the answer names which one.
+- How it reaches the bot: the plugin cannot write on a bot's item as you, so it puts your answer into the bot's chat
+  that owns the item as your own message (`orca agent send`, the same as typing it there): which item, the question
+  word for word, your answer word for word. The bot records it on the item as your answer and goes on. If that chat
+  does not take messages, an Orca letter to the same chat of the bot says plainly that it is your answer sent from
+  Swarm Graph.
+- After sending, the question says “Answer sent… the bot is recording it” until Orca closes it; after three minutes
+  still open — “The bot has not recorded the answer yet” and **Open in Orca**. A failed send keeps your text and says
+  why. A question that changed meanwhile is not answered with the old reply.
+- New CLI command, only on your Send: `agent send --id <chat> --text <answer>`; `orchestration send` to a bot may name
+  its `--chat`. No new permissions.
+
 ## 0.3.4 — 2026-12-10
 
 - Fix: a bot showed up as several identical cards in the *Bots* row. Orca puts the bot's name (`bot`) on every

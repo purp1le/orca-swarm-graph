@@ -6,7 +6,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Direction, GroupConfig, OpenResult, PinnedLink, RenameEntry, RenameKind, RenamePending, Snapshot, SnapshotOptions } from './protocol'
+import type { AskSent, Direction, GroupConfig, OpenResult, OwnerAsk, PinnedLink, RenameEntry, RenameKind, RenamePending, Snapshot, SnapshotOptions } from './protocol'
+import { askMessage } from './askanswer'
+import { MAIL_FROM } from './shows'
 import { getLang, locale, resolveLang, setLang, systemLocale, t } from './i18n'
 import { demoCards, demoSnapshot } from './demo'
 import { planFileSource, type DirectionSource } from './direction'
@@ -26,6 +28,8 @@ import {
   readWorktrees,
   resolveCli,
   type AskTimes,
+  withAgentSend,
+  withMailSend,
   type CliRunner,
   type RawBotChat,
   type Environment
@@ -162,6 +166,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   let botChats: Record<string, RawBotChat[]> = {}
   const askTimes: AskTimes = new Map()
   let botsAt = 0
+  /** Answers the owner sent from the list: `<ask id>@<event id>` → what and when. Kept while the question is open. */
+  const sentAsks = new Map<string, AskSent>()
   /** A view the panel asked the canvas to show, for a canvas that is only opening. */
   let pendingView: { view: 'asks'; at: number } | null = null
   let planPath = ''
@@ -704,7 +710,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         summary: stage3?.summary()
       }))
     )
-    snapshot = { ...snapshot, options: options() }
+    snapshot = { ...snapshot, asks: markSent(snapshot.asks), options: options() }
     orca.panels.post('swarm.changed', { version, at: now })
     void updateStatusBar(snapshot)
   }
@@ -714,7 +720,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const { working } = s.counts
     // «Ждут тебя» — и сессии, и карточки, где нужен ответ или глаза владельца.
     const cardsWaiting = shows?.waiting() ?? 0
-    const asks = s.asks?.length ?? 0
+    const asks = (s.asks ?? []).filter((a) => !a.sent).length
     const waiting = s.counts.waiting + cardsWaiting
     // A button, not a counter: always the icon and the name; someone waiting turns it orange with a bell,
     // the numbers are in the tooltip.
@@ -827,6 +833,63 @@ export default function activate(orca: OrcaWorkerApi): void {
     const r = await openBotChat(ask.bot, ask.chatId)
     return r.ok ? { ok: true, message: t('w.askOpened', { bot: ask.bot, n: ask.number }) } : r
   })
+  /** Answered questions keep their “sent” mark until Orca closes them; marks of closed questions are dropped. */
+  function markSent(asks: OwnerAsk[]): OwnerAsk[] {
+    const open = new Set(asks.map((a) => `${a.id}@${a.eventId ?? ''}`))
+    for (const k of [...sentAsks.keys()]) if (!open.has(k)) sentAsks.delete(k)
+    return asks.map((a) => ({ ...a, sent: sentAsks.get(`${a.id}@${a.eventId ?? ''}`) ?? null }))
+  }
+
+  orca.panels.handle('swarm.answerAsk', async ({ askId, eventId, answer }) => {
+    if (demo) return { ok: false, message: t('w.demoAnswer'), sent: null }
+    const text = String(answer ?? '').trim().slice(0, 4000)
+    if (!text) return { ok: false, message: t('w.answerEmpty'), sent: null }
+    const ask = snapshot?.asks.find((a) => a.id === askId)
+    // The question changed under the owner (answered in Orca, or a new set of questions): do not send an old answer.
+    if (!ask || (eventId ?? null) !== (ask.eventId ?? null)) return { ok: false, message: t('w.askGone'), sent: null }
+    const r = await sendAnswer(ask, text)
+    if (r.sent) {
+      sentAsks.set(`${ask.id}@${ask.eventId ?? ''}`, r.sent)
+      rebuild(Date.now())
+      // Read the bots again soon: the answered question leaves the list once the bot records it.
+      botsAt = 0
+      setTimeout(() => void kick('all'), 15_000)
+    }
+    return r
+  })
+
+  /**
+   * The owner's answer goes into the bot's chat that owns the item, as the owner's own message (`orca agent send`, the
+   * same as typing it there): the bot sees the owner answer its open question, records it on the item and goes on.
+   * If that chat does not take messages (closed, or an older Orca), an Orca letter to that chat of the bot says plainly
+   * that it is the owner's answer sent from Swarm Graph. The plugin never writes on the item itself.
+   */
+  async function sendAnswer(ask: OwnerAsk, answer: string): Promise<OpenResult & { sent: AskSent | null }> {
+    const lines = askMessage(ask, answer)
+    const at = Date.now()
+    let chatError = t('w.noChat')
+    if (ask.chatId) {
+      try {
+        await withAgentSend(() => run(['agent', 'send', '--id', ask.chatId as string, '--text', lines.chat], 20_000))
+        orca.log(`answer to ${ask.bot} #${ask.number} (${ask.index}/${ask.of}): sent into chat ${ask.chatId}`)
+        return { ok: true, message: t('w.answerSent', { bot: ask.bot }), sent: { at, answer, via: 'chat' } }
+      } catch (e) {
+        chatError = shortError(e)
+        orca.log(`answer to ${ask.bot} #${ask.number}: chat refused (${chatError}), sending a letter`)
+      }
+    }
+    try {
+      const chat = ask.chatId ? ['--chat', ask.chatId] : []
+      await withMailSend(() =>
+        run(['orchestration', 'send', '--from', MAIL_FROM, '--to', `bot:${ask.bot}`, ...chat, '--type', 'handoff', '--subject', lines.subject, '--body', lines.mail], 20_000)
+      )
+      orca.log(`answer to ${ask.bot} #${ask.number} (${ask.index}/${ask.of}): sent as a letter`)
+      return { ok: true, message: t('w.answerSent', { bot: ask.bot }), sent: { at, answer, via: 'mail' } }
+    } catch (e) {
+      return { ok: false, message: t('w.answerFailed', { message: `${chatError}; ${shortError(e)}` }), sent: null }
+    }
+  }
+
   orca.panels.handle('swarm.showView', async ({ view }) => {
     pendingView = { view, at: Date.now() }
     orca.panels.post('swarm.view', { view })

@@ -194,7 +194,7 @@ test('плагин не пишет в карточки ботов: только 
 
 test('лента показывает текст ботов как текст: без исполнения HTML', () => {
   const html = asksHtml(
-    [{ id: 'X#1#0', bot: 'X<img>', number: 1, title: '<script>alert(1)</script>', question: 'Да "или" нет?', context: '<b onclick="x()">жирно</b>', options: [{ label: '<i>Да</i>', detail: null, recommended: true }], multi: false, index: 1, of: 1, since: T - 3 * MIN, chatId: null }],
+    [{ id: 'X#1#0', bot: 'X<img>', number: 1, title: '<script>alert(1)</script>', question: 'Да "или" нет?', context: '<b onclick="x()">жирно</b>', options: [{ label: '<i>Да</i>', detail: null, recommended: true }], multi: false, index: 1, of: 1, since: T - 3 * MIN, chatId: null, eventId: null }],
     T
   )
   assert.equal(/<script|<img|<b |<i>/.test(html), false)
@@ -252,4 +252,100 @@ test('воркер: «Ответить в Orca» открывает дом бо�
   assert.equal(worker.posts.some((p) => p.event === 'swarm.view'), true)
   assert.equal((await worker.request('swarm.pendingView', {})).view, 'asks')
   assert.equal((await worker.request('swarm.pendingView', {})).view, null)
+})
+
+test('ответ боту: какая карточка, какой вопрос дословно, ответ дословно', async () => {
+  const { askMessage } = await import('./askanswer')
+  const base = { id: 'Sorter#4#1', bot: 'Sorter', number: 4, title: 'Выпуск', context: null, options: [], multi: false, since: T, chatId: 'c-home', eventId: 'e10' }
+  const one = askMessage({ ...base, question: 'Выпускаем сегодня?', index: 1, of: 1 }, 'Да')
+  assert.equal(one.chat, 'Ответ на карточку #4 «Выпуск»\nВопрос: «Выпускаем сегодня?»\nМой ответ: Да\n(отправлено из Swarm Graph)')
+  const two = askMessage({ ...base, question: 'Кому показать первым?', index: 2, of: 2 }, 'Тестерам, Всем')
+  assert.match(two.chat, /Вопрос 2 из 2: «Кому показать первым\?»/)
+  assert.match(two.mail, /^Это ответ владельца, отправленный его щелчком в Swarm Graph/)
+  assert.match(two.mail, /Мой ответ: Тестерам, Всем/)
+  assert.equal(two.subject, 'Ответ владельца на карточку #4')
+})
+
+test('сообщение в чат — только ответ владельца, нажатый в ленте', async () => {
+  const { withAgentSend, withMailSend } = await import('./sources')
+  const msg = ['agent', 'send', '--id', '0c0ffee0-0000-4000-8000-000000000001', '--text', 'Мой ответ: Да']
+  assert.throws(() => assertAllowed(msg), undefined)
+  await withAgentSend(async () => {
+    assertAllowed(msg)
+    assert.throws(() => assertAllowed(['agent', 'send', '--id', 'x y', '--text', 'a']))
+    assert.throws(() => assertAllowed([...msg, '--now']))
+  })
+  await withMailSend(async () => {
+    assertAllowed(['orchestration', 'send', '--from', 'swarm-graph', '--to', 'bot:Sorter', '--chat', 'c-home', '--type', 'handoff', '--subject', 's', '--body', 'b'])
+    assert.throws(() => assertAllowed(['orchestration', 'send', '--from', 'swarm-graph', '--to', 'term_x', '--chat', 'c-home', '--type', 'handoff']))
+  })
+})
+
+test('лента: подтверждение выбора, «ответ отправлен», через 3 минуты — «бот пока не записал»', async () => {
+  const { askHtml, NOT_RECORDED_MS } = await import('../editor/asks')
+  const a = { id: 'X#1#0', bot: 'Sorter', number: 1, title: 'Т', question: 'Да или нет?', context: null, options: [{ label: 'Да', detail: null, recommended: true }, { label: 'Нет', detail: null, recommended: false }], multi: false, index: 1, of: 1, since: T - MIN, chatId: 'c', eventId: 'e1' }
+  const idle = askHtml(a, T)
+  assert.equal(/ak-confirm/.test(idle), false, 'щелчок не отправляет сразу: подтверждения ещё нет')
+  assert.match(idle, /data-ak-pick="Да"/)
+  assert.match(idle, /textarea/)
+  const confirm = askHtml(a, T, { picked: ['Да'], confirm: true, sending: false, error: null, draft: '' })
+  assert.match(confirm, /Отправить: «Да»\?/)
+  assert.match(confirm, /data-ak-cancel/)
+  const failed = askHtml(a, T, { picked: [], confirm: false, sending: false, error: 'Ответ не отправлен: нет связи', draft: 'мой <текст>' })
+  assert.match(failed, /Ответ не отправлен: нет связи/)
+  assert.match(failed, /мой &lt;текст&gt;<\/textarea>/, 'введённый текст сохраняется')
+  const sent = { ...a, sent: { at: T, answer: 'Да', via: 'chat' as const } }
+  assert.match(askHtml(sent, T + MIN), /Бот записывает…/)
+  assert.equal(/data-ak-pick/.test(askHtml(sent, T + MIN)), false)
+  assert.equal(/пока не записал/.test(askHtml(sent, T + MIN)), false)
+  assert.match(askHtml(sent, T + NOT_RECORDED_MS), /Бот пока не записал ответ[\s\S]*data-ak-open/)
+})
+
+test('воркер: ответ уходит в чат карточки как сообщение владельца; отказ чата — письмо боту', async () => {
+  const calls: string[][] = []
+  let chatWorks = true
+  main.setCliRunnerForTests(async (args) => {
+    calls.push(args)
+    const k = args.slice(0, 3).join(' ')
+    if (k === 'bot list') return { bots: [{ name: 'Planner' }] }
+    if (k === 'bot item list') return { items: [{ number: 17, title: 'Выпуск', status: 'needs_you', question: { ...RAW_Q, eventId: 'e10' }, chat: { id: 'bot-plan-sid' }, lastActivityAt: T }] }
+    if (k === 'bot item show') return { events: [{ id: 'e10', at: T - 40 * MIN }] }
+    if (k === 'bot chats --bot') return { chats: [] }
+    if (args[0] === 'agent' && args[1] === 'send') {
+      if (!chatWorks) throw new Error('chat is closed')
+      return { accepted: true }
+    }
+    if (args[0] === 'orchestration' && args[1] === 'send') return { id: 'msg_1' }
+    return fakeCli(args)
+  })
+  main.setPluginRootForTests('/tmp/nonexistent-swarm-graph-root')
+  main.setAntigravityForTests({ open: null, dirs: [] })
+  main.setRenameHoldForTests(true)
+  const h = mockHost({
+    settings: { language: 'ru', planPath: '', refreshSeconds: 20, localName: 'ноутбук', canvasFile: '', orcaCli: '' },
+    results: { 'workspace.list': { workspaces: [], truncated: false }, 'workspace.open': { opened: true }, 'statusBar.update': { ok: true } }
+  })
+  const worker = await mountWorker(main, { host: h })
+  const s = await worker.request('swarm.snapshot', { fresh: true })
+  const second = s.asks.find((a) => a.index === 2)!
+  assert.equal((await worker.request('swarm.answerAsk', { askId: second.id, eventId: 'e-old', answer: 'Да' })).ok, false, 'вопрос сменился — старый ответ не уходит')
+  assert.equal((await worker.request('swarm.answerAsk', { askId: second.id, eventId: second.eventId, answer: '   ' })).ok, false)
+  const r = await worker.request('swarm.answerAsk', { askId: second.id, eventId: second.eventId, answer: 'Тестерам' })
+  assert.equal(r.ok, true, r.message)
+  assert.equal(r.sent?.via, 'chat')
+  const send = calls.find((a) => a[0] === 'agent' && a[1] === 'send')!
+  assert.deepEqual(send.slice(0, 5), ['agent', 'send', '--id', 'bot-plan-sid', '--text'])
+  assert.match(send[5], /карточку #17[\s\S]*Вопрос 2 из 2: «Кому показать первым\?»[\s\S]*Мой ответ: Тестерам/)
+  const after = await worker.request('swarm.snapshot', {})
+  assert.equal(after.asks.find((a) => a.id === second.id)?.sent?.answer, 'Тестерам', 'вопрос помечен «отправлен» до записи ботом')
+  assert.equal(after.asks.find((a) => a.index === 1)?.sent ?? null, null)
+  chatWorks = false
+  const first = after.asks.find((a) => a.index === 1)!
+  const m = await worker.request('swarm.answerAsk', { askId: first.id, eventId: first.eventId, answer: 'Нет' })
+  assert.equal(m.sent?.via, 'mail')
+  const mail = calls.find((a) => a[0] === 'orchestration' && a[1] === 'send')!
+  assert.equal(mail[mail.indexOf('--to') + 1], 'bot:Planner')
+  assert.equal(mail[mail.indexOf('--chat') + 1], 'bot-plan-sid')
+  assert.match(mail[mail.indexOf('--body') + 1], /ответ владельца[\s\S]*Вопрос 1 из 2: «Выпускаем сегодня\?»[\s\S]*Мой ответ: Нет/)
+  assert.equal(calls.some((a) => a[0] === 'bot' && ['comment', 'set', 'done'].includes(a[2] ?? '')), false, 'на карточку плагин не пишет')
 })
