@@ -68,7 +68,8 @@ On the canvas the mouse wheel zooms toward the cursor; drag to move.
   the canvas; the side panel shows the count and opens it): bot, item, how long it waits, the question, its context
   (folded) and the quick replies with the recommended one marked. Answer right there: pick a reply (a short
   confirmation in the same card) or write your own words and press **Send**. The answer goes into the bot's chat that
-  owns the item as your own message; the bot records it on the item and goes on, and the question leaves the list.
+  owns the item as a message from you (`orca agent send`: which item, the question and your answer word for word); the
+  bot records it on the item and goes on, and the question leaves the list.
   **Open in Orca** stays as a fallback.
 - **Bots.** One card per bot. Its chats — the Home chat and automation runs — are listed inside the card with their
   names and last activity; the card shows the most urgent of them. Workspaces a bot made for workers are ordinary
